@@ -1,0 +1,22 @@
+name: prueba-en-directo
+# Espera a que Pages sirva esta versión y la juega con Chrome y con WebKit (el motor de Safari).
+on: [push, workflow_dispatch]
+jobs:
+  directo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{nav: chromium}, {nav: chromium, movil: 1}, {nav: webkit}, {nav: webkit, movil: 1}]
+    env: {URL: 'https://fnha.github.io/Carreritas/', NAV: '${{ matrix.nav }}', MOVIL: '${{ matrix.movil }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: for i in $(seq 60); do curl -fs "$URL?$RANDOM" | cmp -s - index.html && echo "publicada" && exit 0; sleep 10; done; echo "Pages no sirve esta versión"; exit 1
+      - run: cd fuente/tests && npm i --no-save playwright && npx playwright install --with-deps ${{ matrix.nav }}
+      - run: cd fuente/tests && if [ "$NAV" = webkit ]; then xvfb-run -a node directo.mjs; else node directo.mjs; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'capturas-${{ matrix.nav }}-${{ matrix.movil }}', path: fuente/tests/*.png}

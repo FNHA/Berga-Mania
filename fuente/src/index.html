@@ -1,0 +1,68 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Carreritas</title>
+<meta name="claude:search" content="Juego de coches 3D por turnos con un solo mando: contrarreloj en un circuito corto con curvas peraltadas, horquillas para derrapar, un salto y un looping en un desierto rojo. Cada piloto tiene un depósito de gasolina y gana la vuelta más rápida. Se juega con mando, teclado o pantalla táctil.">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#10131c;color:#fff;font:16px/1.4 system-ui,-apple-system,sans-serif;touch-action:none}
+canvas#c{position:fixed;inset:0;display:block}
+#over{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:12px;background:linear-gradient(90deg,rgba(8,10,20,.55),rgba(8,10,20,.15));z-index:5}
+#over.lado{justify-content:flex-start;padding-left:max(4vw,14px);background:linear-gradient(90deg,rgba(8,10,20,.6),rgba(8,10,20,0) 60%)}#over.lado .card{width:min(430px,46vw)}
+@media (orientation:portrait){#over.lado{align-items:flex-end;justify-content:center;padding:12px 12px 6vh;background:linear-gradient(0deg,rgba(8,10,20,.7),rgba(8,10,20,0) 60%)}#over.lado .card{width:100%}}
+.card{width:min(520px,100%);max-height:100%;overflow:auto;touch-action:pan-y;background:rgba(14,18,32,.86);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px 20px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5);backdrop-filter:blur(8px)}
+h1{margin:0;font-style:italic;font-weight:900;font-size:clamp(34px,9vw,54px);letter-spacing:-1px}h1 b{color:#ff5a14}
+h2{margin:4px 0;font-style:italic;font-weight:900;font-size:clamp(30px,8vw,46px)}
+.sub{color:#b9c2d8;margin:6px 0}.help{color:#8d97b0;font-size:13px;margin:8px 0 0}
+label{display:block;margin:10px 0 4px;font-size:13px;color:#8d97b0;text-transform:uppercase;letter-spacing:1px}
+button,input{font:inherit;color:#fff;background:#232b45;border:2px solid transparent;border-radius:10px;padding:8px 12px;cursor:pointer}
+input{width:100%;background:#171d31;text-align:center;-webkit-user-select:text;user-select:text;cursor:text}
+#names{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:6px}
+.row{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:6px}.row button{flex:1}
+.opt.on{background:#ff5a14;font-weight:800}
+.big{display:block;width:100%;margin:14px 0 4px;padding:14px;font-size:22px;font-weight:900;font-style:italic;background:linear-gradient(90deg,#ff2d55,#ff7a14)}
+.foc{border-color:#19d3ff!important;box-shadow:0 0 0 3px rgba(25,211,255,.45)}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}td{padding:4px;border-top:1px solid rgba(255,255,255,.1)}
+#hud{position:fixed;inset:0;display:none;pointer-events:none;z-index:3;font-style:italic;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.7);font-variant-numeric:tabular-nums}
+#time{position:absolute;top:max(10px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:clamp(34px,7vw,64px)}
+#tl0{position:absolute;top:max(12px,env(safe-area-inset-top));left:14px;font-size:clamp(16px,2.6vw,26px)}
+#rec{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;font-size:clamp(15px,2.4vw,24px)}
+#spd{position:absolute;right:18px;bottom:max(14px,env(safe-area-inset-bottom));font-size:clamp(34px,7vw,66px);text-align:right;line-height:1}#spd small{display:block;font-size:14px;color:#ffd9a8}
+#fuel{position:absolute;left:18px;bottom:max(18px,env(safe-area-inset-bottom));width:min(360px,48vw)}
+#fuelt{display:flex;justify-content:space-between;font-size:clamp(14px,2.4vw,22px)}
+#fuelbg{height:16px;border-radius:9px;background:rgba(0,0,0,.55);border:2px solid rgba(255,255,255,.55);overflow:hidden;transform:skewX(-14deg)}
+#fuelbar{height:100%;width:100%;transform-origin:left}#fuel.low{animation:low .5s infinite alternate}@keyframes low{to{filter:brightness(1.8);transform:scale(1.04)}}
+#count,#pop{position:absolute;left:0;right:0;text-align:center}
+#count{top:26%;font-size:min(34vw,200px);color:#ffc400}
+#pop{top:22%;font-size:clamp(28px,6vw,54px);opacity:0;transition:opacity .25s}#pop.show{opacity:1}
+#popwrap{position:fixed;inset:0;pointer-events:none;z-index:7;font-style:italic;font-weight:900;text-shadow:0 2px 8px rgba(0,0,0,.8)}
+#touch{position:fixed;inset:0;display:none;z-index:4;pointer-events:none}
+#touch>*{position:absolute;pointer-events:auto;touch-action:none;background:rgba(20,26,46,.42);border:2px solid rgba(255,255,255,.38)}
+#vol{left:max(14px,env(safe-area-inset-left));bottom:62px;width:min(270px,44vw);height:104px;border-radius:52px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;font-size:34px;color:rgba(255,255,255,.85)}
+#pomo{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.5);pointer-events:none}
+#vol.on #pomo{background:rgba(255,122,20,.75);border-color:#fff}
+#tb{right:max(16px,env(safe-area-inset-right));bottom:92px;width:112px;height:112px;border-radius:50%;font-size:17px;font-weight:900;font-style:italic}#tb.on{background:rgba(255,45,85,.7)}
+#tx,#tp{width:44px;height:44px;border-radius:50%;font-size:16px;top:78px;padding:0}#tx{right:max(12px,env(safe-area-inset-right))}#tp{left:max(12px,env(safe-area-inset-left))}
+.truco{margin:8px 0 0;padding:7px 10px;border-radius:10px;background:rgba(255,210,26,.14);color:#ffe27a;font-size:14px}.help a{color:#9fb4e8}
+.lista{text-align:left;margin:6px 0;padding-left:18px;font-size:15px}.lista li{margin:5px 0}.mandos{font-size:13px}.mandos td{text-align:left}.mandos tr:first-child td{color:#8d97b0;border:0}
+#turn{display:none}
+@media (max-height:500px) and (orientation:landscape){.card:has(.dos){width:min(760px,100%)}.dos{display:grid;grid-template-columns:1fr 1fr;gap:0 20px}.pie{display:flex;align-items:center;justify-content:space-between;gap:12px}#names{max-height:118px;overflow:auto;touch-action:pan-y}}
+@media (max-height:500px){.card{width:min(680px,100%);padding:10px 16px}h1{font-size:32px}h2{font-size:30px;margin:0}.sub{margin:3px 0;font-size:14px}.help{display:none}label{margin:6px 0 2px;font-size:11px}button,input{padding:5px 10px}.big{margin:8px 0 2px;padding:9px;font-size:19px;position:sticky;bottom:0}table{font-size:14px;margin-top:4px}td{padding:2px}}
+@media (orientation:portrait) and (pointer:coarse){#turn{display:block}}
+#diag{position:fixed;left:6px;top:50%;z-index:9;font:12px monospace}
+</style></head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="tl0"><div id="who"></div><div id="best"></div></div><div id="time"></div><div id="rec"></div>
+<div id="fuel"><div id="fuelt"><span>⛽ GASOLINA</span><span id="fuels"></span></div><div id="fuelbg"><div id="fuelbar"></div></div></div>
+<div id="spd"><span id="kmh">0</span><small>km/h · <span id="mar">N</span></small></div></div>
+<div id="popwrap"><div id="count"></div><div id="pop"></div></div>
+<div id="touch"><div id="vol"><span>◀</span><span>▶</span><div id="pomo"></div></div><button id="tb">FRENO</button><button id="tx">↺</button><button id="tp">❚❚</button></div>
+<div id="over" style="display:flex"><div class="card"><h1>CARRE<b>RITAS</b></h1><p class="sub">Preparando el circuito…</p></div></div><div id="diag"></div>
+<script>
+// si algo impide arrancar, se dice qué pasa en vez de quedarse en «Preparando»
+(() => { let dicho = false; const di = t => { if (dicho || window.__ca) return; dicho = true; const e = document.querySelector('#over .sub'); if (e) e.textContent = t; };
+  const con3d = () => { try { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return false; c.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch { return false; } };
+  addEventListener('error', e => di(!con3d() ? 'Este navegador tiene apagados los gráficos 3D (WebGL 2). Prueba con Chrome o Safari actualizados y, en el ordenador, activa la «aceleración por hardware» en los ajustes.' : e.target && e.target.src ? 'No se ha descargado una parte del juego. Mira la conexión y recarga la página.' : 'El juego no ha podido arrancar (' + (e.message || 'error') + '). Recarga la página.'), true); })();
+</script>
+<script src="coche-datos.js"></script><script src="sonido-datos.js"></script>
+<script src="juego.js"></script>
+</body></html>

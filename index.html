@@ -57,6 +57,12 @@ table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:ta
 <div id="popwrap"><div id="count"></div><div id="pop"></div></div>
 <div id="touch"><div id="vol"><span>◀</span><span>▶</span><div id="pomo"></div></div><button id="tb">FRENO</button><button id="tx">↺</button><button id="tp">❚❚</button></div>
 <div id="over" style="display:flex"><div class="card"><h1>CARRE<b>RITAS</b></h1><p class="sub">Preparando el circuito…</p></div></div><div id="diag"></div>
+<script>
+// si algo impide arrancar, se dice qué pasa en vez de quedarse en «Preparando»
+(() => { let dicho = false; const di = t => { if (dicho || window.__ca) return; dicho = true; const e = document.querySelector('#over .sub'); if (e) e.textContent = t; };
+  const con3d = () => { try { const c = document.createElement('canvas').getContext('webgl2'); if (!c) return false; c.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch { return false; } };
+  addEventListener('error', e => di(!con3d() ? 'Este navegador tiene apagados los gráficos 3D (WebGL 2). Prueba con Chrome o Safari actualizados y, en el ordenador, activa la «aceleración por hardware» en los ajustes.' : e.target && e.target.src ? 'No se ha descargado una parte del juego. Mira la conexión y recarga la página.' : 'El juego no ha podido arrancar (' + (e.message || 'error') + '). Recarga la página.'), true); })();
+</script>
 <script src="coche-datos.42683db9.js"></script><script src="sonido-datos.97248ef9.js"></script>
 <script src="juego.0a8dace9.js"></script>
 </body></html>
