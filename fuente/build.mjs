@@ -8,3 +8,5 @@ for (const [n, d] of [['juego.js', r.outputFiles[0].text], ['coche-datos.js', fs
   const h = crypto.createHash('sha1').update(d).digest('hex').slice(0, 8), f = n.replace('.js', '.' + h + '.js'); fs.writeFileSync('dist/' + f, d); html = html.replace(n, f); console.log(f, (fs.statSync('dist/' + f).size / 1024 | 0) + ' KB');
 }
 fs.writeFileSync('dist/index.html', html);
+
+for (const n of [192, 512]) fs.copyFileSync(`src/icon-${n}.png`, `dist/icon-${n}.png`);
