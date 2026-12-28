@@ -67,12 +67,13 @@ export function hazPista(tr, T, alto) {
   const H = HALF, K = { doble: true, obra: true };
   { const M = new Masa(); cinta(M, [-H, 0], [H, 0], { vl: 24, partes: 2 }); pon(M, materia({ ...K, map: asf, coche: true, brillo: [26, .16, .16] })); }
   { const M = new Masa(); for (const s of [-1, 1]) cinta(M, s < 0 ? [-H, .07] : [H - 1, .035], s < 0 ? [-H + 1, .035] : [H, .07], { vl: 6, tumbada: true }); pon(M, materia({ ...K, map: tex[0], coche: true, brillo: [50, .5, .25], encima: 1 })); }
+  { const M = new Masa(); cinta(M, [-H - .35, 1.15], [-H, 0], { vl: 32, tumbada: true, v0: 1, v1: 0 }); cinta(M, [H, 0], [H + .35, 1.15], { vl: 32, tumbada: true }); pon(M, materia({ ...K, map: tex[1], coche: true, brillo: [60, .35, .12] })); }
   // canto y panza del tablero
   { const M = new Masa(), c1 = new THREE.Color(T.chapa[2]), c2 = new THREE.Color(T.chapa[1]), c3 = new THREE.Color(0x9aa0ac), g = c => (s, x) => x.copy(c);
-    for (const s of [-1, 1]) { const f = (a, b, c) => s > 0 ? cinta(M, a, b, { color: g(c) }) : cinta(M, [-b[0], b[1]], [-a[0], a[1]], { color: g(c) }); f([H, 0], [H + .55, -.04], c3); f([H + .55, -.04], [H + .95, -.35], c1); f([H + .95, -.35], [H + 1, -.62], c2); f([H + 1, -.62], [H + .7, -1.35], c1); }
+    for (const s of [-1, 1]) { const f = (a, b, c) => s > 0 ? cinta(M, a, b, { color: g(c) }) : cinta(M, [-b[0], b[1]], [-a[0], a[1]], { color: g(c) }); f([H + .35, 1.15], [H + .75, 1.12], c3); f([H + .75, 1.12], [H + .95, -.35], c1); f([H + .95, -.35], [H + 1, -.62], c2); f([H + 1, -.62], [H + .7, -1.35], c1); }
     cinta(M, [H + .7, -1.35], [-H - .7, -1.35], { color: g(new THREE.Color(0x4a4e58)) }); pon(M, materia({ ...K, col: true, brillo: [40, .5, .3] }), { sombra: true }); }
-  // raya de luz en el canto, distinta a cada lado para no perderse: de ahí para fuera no hay nada
-  { const M = new Masa(), A = T.neon.map(x => new THREE.Color(x)); for (const s of [-1, 1]) { const a = A[s < 0 ? 0 : 2], b = A[s < 0 ? 1 : 3], f = (x, c) => c.copy(a).lerp(b, .5 + .5 * Math.sin(x / 90)); cinta(M, s < 0 ? [-H - .42, .03] : [H + .08, .05], s < 0 ? [-H - .08, .05] : [H + .42, .03], { color: f }); } pon(M, materia({ ...K, col: true, solo: true, emite: 1.7, encima: 2 })); }
+  // neón de los muros, distinto a cada lado para no perderse
+  { const M = new Masa(), A = T.neon.map(x => new THREE.Color(x)); for (const s of [-1, 1]) { const a = A[s < 0 ? 0 : 2], b = A[s < 0 ? 1 : 3], f = (x, c) => c.copy(a).lerp(b, .5 + .5 * Math.sin(x / 90)); if (s > 0) { cinta(M, [H + .30, 1.13], [H + .42, 1.36], { color: f }); cinta(M, [H + .42, 1.36], [H + .62, 1.13], { color: f }); } else { cinta(M, [-H - .42, 1.36], [-H - .30, 1.13], { color: f }); cinta(M, [-H - .62, 1.13], [-H - .42, 1.36], { color: f }); } } pon(M, materia({ ...K, col: true, solo: true, emite: 1.9 })); }
   // turbos
   const mv = { value: new THREE.Vector2(0, -2.4) };
   { const M = new Masa(); cinta(M, [-5.4, .05], [5.4, .05], { si: q => q.boost }); pon(M, materia({ ...K, color: 0x1c1712, coche: true, brillo: [30, .2, .1], encima: 2 })); const B = new Masa(); cinta(B, [-4.7, .07], [4.7, .07], { vl: 9, si: q => q.boost }); pon(B, materia({ ...K, map: fijo('turbo', dibujaTurbo), color: 0xff9a08, solo: true, emite: 1.75, transparente: true, encima: 4, mueve: mv }), { orden: 2 });

@@ -81,7 +81,7 @@ export function fuerzas(e, vf, vd, wr, st, gas, freno, carga, dt, pega = 1, tira
   const ve = v < .7 ? 0 : v < E.despacio ? Math.sin(v / E.despacio * Math.PI / 2) : 1, al = e.reversa ? -1 : 1;
   for (const h of [E.palanca, -E.palanca]) {
     const q = -E.rigidez * (vd + wr * h); if (Math.abs(q) > max) { pide += 2 * Math.abs(q); sobra += 2 * max; traza = 1; }
-    par += 2 * h * (E.par * q + (h > 0 ? al * ve * st * gira(kmh) : 0));
+    par += 2 * h * (E.par * q + (h > 0 ? al * ve * st * gira(kmh) * (e.giroK || 1) : 0));
   }
   // --- marcha atrás
   if (freno > .1 && vf < E.vReversa && Math.abs(vd) < 2) e.reversa = 1;

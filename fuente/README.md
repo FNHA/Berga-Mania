@@ -17,16 +17,16 @@ Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cort
 
 ## Código
 - Pista y mapas: `src/track.js` (piezas), `src/mapas.js` (generador, trazada, tiempo de la casa y medallas), `src/taller.js` y `src/obrero.js` (los calcula en segundo plano), `src/circuitos.json` (los fijos).
-- Conducción: `src/fuerzas.js` (motor, marchas, dirección, agarre, derrape y freno; números en `E`) y `src/phys.js` (suspensión, vuelo y piloto automático; números en `P`).
+- Conducción: `src/fuerzas.js` (motor, marchas, dirección, agarre, derrape y freno; números en `E`) y `src/phys.js` (suspensión, vuelo, muros y piloto automático; números en `P`).
 - Dibujo: `src/mundo.js` (cambio de mapa y efectos de pantalla), `src/pintura.js` (sombreador del mundo, cielo y sombra del coche), `src/temas.js` (luz y colores de cada paisaje), `src/pista3d.js`, `src/decorado.js`, `src/car.js`, `src/coche-ligero.js` (sombra y fantasma), `src/fx.js`, `src/camara.js`.
 - `src/entrada.js` mandos, teclado y táctil. `src/ritmo.js` fluidez. `src/audio.js` sonido. `src/game.js` menús, turnos y bucle.
 - `node build.mjs` genera `dist/`. Con `?diag` en la dirección se ven los cuadros por segundo, el tiempo de la tarjeta gráfica y la calidad en uso.
 
-## Sin muros
-La pista no tiene vallas ni mallas: si te sales, caes y vuelves al último sitio seguro. El giro de la palanca se ajusta en la pausa (Normal, Alta o Máxima).
+## Barreras y saltos
+Hay barreras a los lados, hasta la altura que se ve. En los saltos no hay red: si apuntas mal, pasas por encima, te sales y vuelves al último sitio seguro. El giro se ajusta en la pausa: Normal (la palanca y el coche originales), Alta o Máxima (la de serie: la palanca llega antes a tope y el coche cierra un 15 % más a velocidades bajas y medias).
 
 ## Sin ayudas
-El coche no recibe nada que el jugador no haya mandado: ni guía al centro, ni imán, ni menos peso en el looping o el tirabuzón, ni enderezado (si algo te frena, se sale marcha atrás, o con △ al último control). Lo que hace que looping y tirabuzón se pasen con el volante recto es su forma (`rosca` en `src/track.js`): la marcha gira alrededor de un eje tumbado, así la pista solo se curva hacia arriba, y en el tirabuzón el asfalto se ahueca como un tubo. Hace falta velocidad: unos 180 km/h en el looping y 150 en el tirabuzón. `node tests/fisica.mjs` lo comprueba y `node lab/loopings.mjs` lo mide.
+El coche no recibe nada que el jugador no haya mandado: ni guía al centro, ni imán, ni menos peso en el looping o el tirabuzón, ni enderezado al quedarse contra un muro (se sale marcha atrás, o con △ al último control). Lo que hace que looping y tirabuzón se pasen con el volante recto es su forma (`rosca` en `src/track.js`): la marcha gira alrededor de un eje tumbado, así la pista solo se curva hacia arriba, y en el tirabuzón el asfalto se ahueca como un tubo. Hace falta velocidad: unos 180 km/h en el looping y 150 en el tirabuzón. `node tests/fisica.mjs` lo comprueba y `node lab/loopings.mjs` lo mide.
 
 ## Cómo va fluido
 - La física va a 240 pasos por segundo y el dibujo se interpola; el tiempo de cada cuadro se ajusta al refresco de la pantalla.
@@ -57,4 +57,4 @@ El coche se comporta como el de estadio de Trackmania Nations Forever. El códig
 
 Qué se comporta igual: motor a escalones, pausa al cambiar de marcha, volante, inercia del giro, freno que bloquea las ruedas, derrape, pérdida de tracción al ir cruzado, retención al soltar el gas (también en el aire), turbo, gravedad y freno en el aire.
 
-Qué es propio: los mapas y su generador, la suspensión, la forma del looping y del tirabuzón, y cómo se recoloca el coche al caerse. No están el trompo parado con gas y freno a la vez ni otras superficies (hierba, tierra, hielo).
+Qué es propio: los mapas y su generador, la suspensión, la forma del looping y del tirabuzón, cómo se recoloca el coche al caerse, y los muros, que siguen las mismas reglas (absorben el golpe, rozan y frenan medio segundo) sobre una forma de coche más sencilla. No están el trompo parado con gas y freno a la vez ni otras superficies (hierba, tierra, hielo).

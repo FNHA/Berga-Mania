@@ -24,10 +24,12 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const fmt = t => t == null ? '--.---' : t.toFixed(3), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), dif = d => (d <= 0 ? '−' : '+') + Math.abs(d).toFixed(3);
 const COLORS = ['#d4001c', '#0a4dff', '#ffc000', '#12b83a', '#7a1fe0', '#ff5a00', '#00b8c4', '#f0308c'], CLARO = ['#ff3b50', '#3f7dff', '#f2b200', '#22c24a', '#9a5cff', '#ff7a1f', '#12c4d2', '#ff5cab'];
 const pinta = n => COLORS[(n - 1) % 8], claro = n => CLARO[(n - 1) % 8];
-const cfg = Object.assign({ names: ['Jugador 1', 'Jugador 2'], fuel: 120, maps: 3, modo: 'azar', tema: 'todos', circ: 0, quality: 'auto', music: true, sombra: 'todos', sv: 0, giro: 'alta', pide: {}, resto: 'sorpresa', mio: '' }, load('ca.cfg', {}));
-const GIRO_V = { normal: .8, alta: .65, maxima: .5 };
-if (cfg.sv !== 2) { cfg.sombra = 'todos'; cfg.sv = 2; } // quien ya había jugado también estrena las sombras de todos
-if (!GIRO_V[cfg.giro]) cfg.giro = 'alta'; ent.tope = GIRO_V[cfg.giro];
+const cfg = Object.assign({ names: ['Jugador 1', 'Jugador 2'], fuel: 120, maps: 3, modo: 'azar', tema: 'todos', circ: 0, quality: 'auto', music: true, sombra: 'todos', sv: 0, giro: 'maxima', pide: {}, resto: 'sorpresa', mio: '' }, load('ca.cfg', {}));
+// el volante: [nombre, recorrido de la palanca con el que ya va a tope, cuánto cierra de más el coche]
+const GIRO = { normal: ['Normal', .65, 1], alta: ['Alta', .5, 1.08], maxima: ['Máxima', .4, 1.15] };
+if (!(cfg.sv >= 2)) cfg.sombra = 'todos'; // quien ya había jugado también estrena las sombras de todos
+if (!(cfg.sv >= 3)) cfg.giro = 'maxima'; // y el giro más vivo
+cfg.sv = 3; if (!GIRO[cfg.giro]) cfg.giro = 'maxima'; ent.tope = GIRO[cfg.giro][1];
 if (!Array.isArray(cfg.names) || !cfg.names.length) cfg.names = ['Jugador 1', 'Jugador 2']; if (!cfg.pide || typeof cfg.pide !== 'object') cfg.pide = {}; const guardaCfg = () => save('ca.cfg', cfg);
 const VER = (document.querySelector('script[src*="juego."]')?.getAttribute('src').match(/juego\.([0-9a-f]{8})\.js/) || [])[1] || '';
 
@@ -75,7 +77,7 @@ const CAL = [['auto', 'Auto'], ['ultra', 'Ultra'], ['alta', 'Altos'], ['media', 
 const gira = (L, x, d) => L[(Math.max(0, L.indexOf(x)) + d + L.length) % L.length], minutos = s => s < 60 ? s + ' s' : (s / 60).toString().replace('.', ',') + ' min';
 const pedidas = () => Object.values(cfg.pide).reduce((n, x) => n + Math.max(0, x), 0), largoPedido = p => 420 + Object.entries(p).reduce((n, [k, x]) => n + Math.max(0, x) * (PEDIBLES[k] + 100), 0), segundos = () => Math.round(Math.max(1950, largoPedido(cfg.pide)) / 80);
 const resumen = () => { const n = pedidas(); return n ? n + (n === 1 ? ' elegida' : ' elegidas') : Object.values(cfg.pide).some(x => x < 0) || cfg.resto === 'curvas' ? 'A medida' : 'Sorpresa'; };
-const GIRO = { normal: ['Normal', .8], alta: ['Alta', .65], maxima: ['Máxima', .5] }, SOMBRA = [['todos', 'Todos los coches'], ['lider', 'Quien va primero'], ['record', 'Récord histórico'], ['dos', 'Las dos'], ['no', 'Ninguna']], MODOS = { azar: 'Al azar 🎲', fijos: 'Los 12', mios: 'Los míos ⭐' }, suma = (n, d, l) => ((n + d) % l + l) % l;
+const SOMBRA = [['todos', 'Todos los coches'], ['lider', 'Quien va primero'], ['record', 'Récord histórico'], ['dos', 'Las dos'], ['no', 'Ninguna']], MODOS = { azar: 'Al azar 🎲', fijos: 'Los 12', mios: 'Los míos ⭐' }, suma = (n, d, l) => ((n + d) % l + l) % l;
 // cada fila: rótulo, valor, qué hace al cambiarla y, si cambia lo que hay alrededor, cómo se vuelve a pintar el panel
 const OPC = {
   jug: ['Jugadores', () => cfg.names.length, d => { const n = clamp(cfg.names.length + d, 1, 16); while (cfg.names.length < n) cfg.names.push('Jugador ' + (cfg.names.length + 1)); cfg.names.length = n; }],
@@ -84,7 +86,7 @@ const OPC = {
   sitio: [() => cfg.modo === 'azar' ? 'Paisaje' : 'Empezar en', () => cfg.modo === 'azar' ? cfg.tema === 'todos' ? 'Todos' : AMB[cfg.tema].nombre : elegido().nombre, d => { if (cfg.modo === 'azar') cfg.tema = gira(SITIOS, cfg.tema, d); else { const l = lista(cfg.modo), i = suma(l.findIndex(c => c.clave === elegido().clave), d, l.length); if (cfg.modo === 'mios') cfg.mio = l[i].clave; else cfg.circ = i; } previa(); }],
   fuel: ['Gasolina por mapa', () => minutos(cfg.fuel), d => { cfg.fuel = GAS[clamp(Math.max(0, GAS.indexOf(cfg.fuel)) + d, 0, GAS.length - 1)]; }],
   cal: ['Gráficos', () => CAL.find(c => c[0] === cfg.quality)?.[1] || 'Auto', d => { cfg.quality = gira(CAL.map(c => c[0]), cfg.quality, d); ponCalidad(); }],
-  giro: ['Giro', () => GIRO[cfg.giro][0], d => { cfg.giro = gira(Object.keys(GIRO), cfg.giro, d); ent.tope = GIRO[cfg.giro][1]; }],
+  giro: ['Giro', () => GIRO[cfg.giro][0], d => { cfg.giro = gira(Object.keys(GIRO), cfg.giro, d); ent.tope = GIRO[cfg.giro][1]; if (C) C.e.giroK = GIRO[cfg.giro][2]; }],
   sombra: ['Sombra', () => SOMBRA.find(c => c[0] === cfg.sombra)?.[1] || SOMBRA[0][1], d => { cfg.sombra = gira(SOMBRA.map(c => c[0]), cfg.sombra, d); }],
   musica: ['Música', () => cfg.music ? 'Sí' : 'No', () => { cfg.music = !cfg.music; A.musica(cfg.music); }],
   resto: ['Lo demás', () => cfg.resto === 'curvas' ? 'Solo curvas' : 'Sorpresa', () => { cfg.resto = cfg.resto === 'curvas' ? 'sorpresa' : 'curvas'; }],
@@ -168,7 +170,7 @@ function ayuda() {
   const f = (a, ps, te, mo) => `<tr><td>${a}</td><td>${ps}</td><td>${te}</td><td>${mo}</td></tr>`, x = esXbox();
   panel(`<h2>Mando y reglas</h2><table class="mandos"><tr><td></td><td>${x ? 'Mando de Xbox' : 'Mando de PS4'}</td><td>Teclado</td><td>Móvil</td></tr>
   ${f('Acelerar', x ? 'RT' : 'R2', '↑', 'Solo')}${f('Frenar', x ? 'LT' : 'L2', '↓ o espacio', 'FRENO')}${f('Girar', 'Palanca izquierda o cruceta', '← →', 'Barra ◀ ▶')}${f('Reiniciar vuelta', x ? 'B' : '○', 'R', '↺')}${f('Volver al último control', x ? 'X o Y' : '△ o ▢', 'Intro', 'En la pausa')}${f('Cámara', x ? 'RB' : 'R1', 'C', 'En la pausa')}${f('Pausa', x ? 'Menú' : 'OPTIONS', 'Esc', '❚❚')}</table>
-  <ul class="lista"><li>Al reiniciar sigues tú, con la gasolina que te queda. Al empezar, cada uno corre una vez; después corre siempre el último, hasta que adelanta a alguien o se queda sin gasolina.</li><li>Si te quedas sin gasolina a media vuelta, la terminas y cuenta, pero ya no corres más en ese mapa.</li><li>El que va primero descansa. El mapa acaba cuando nadie puede retarle.</li><li>Puntos por mapa: 10, 6, 4, 3, 2 y 1.</li><li>Ves la última vuelta de cada rival como sombra, con su color y su número; la tuya no. En Opciones puedes dejar solo la del primero o ver la del récord histórico.</li><li>En la pausa puedes pasar al siguiente circuito: valen los tiempos hechos.</li><li>Frena recto, antes de la curva. A más de 210 km/h, si giras y frenas, el coche derrapa mientras lo pisas.</li><li>No hay ayudas: al looping y al tirabuzón hay que llegar lanzado y recto. No hay muros: si te sales, caes y vuelves al último control.</li><li>Sal recto en los saltos: en el aire sigue girando. Los muros te frenan medio segundo.</li></ul>
+  <ul class="lista"><li>Al reiniciar sigues tú, con la gasolina que te queda. Al empezar, cada uno corre una vez; después corre siempre el último, hasta que adelanta a alguien o se queda sin gasolina.</li><li>Si te quedas sin gasolina a media vuelta, la terminas y cuenta, pero ya no corres más en ese mapa.</li><li>El que va primero descansa. El mapa acaba cuando nadie puede retarle.</li><li>Puntos por mapa: 10, 6, 4, 3, 2 y 1.</li><li>Ves la última vuelta de cada rival como sombra, con su color y su número; la tuya no. En Opciones puedes dejar solo la del primero o ver la del récord histórico.</li><li>En la pausa puedes pasar al siguiente circuito: valen los tiempos hechos.</li><li>Frena recto, antes de la curva. A más de 210 km/h, si giras y frenas, el coche derrapa mientras lo pisas.</li><li>No hay ayudas: al looping y al tirabuzón hay que llegar lanzado y recto. Si te quedas contra un muro, sal marcha atrás con el freno. En los saltos no hay red: si apuntas mal, te sales del mapa.</li><li>Sal recto en los saltos: en el aire sigue girando. Los muros te frenan medio segundo.</li></ul>
   <div class="dosb">${bot('prueba', 'Probar el mando')}${bot('volver', 'Volver', 1)}</div>
   <p class="mini">Coche: adaptado de <a href="https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept" target="_blank" rel="noopener">«Car Concept»</a> de Eric Chadwick (Darmstadt Graphics Group), con licencia <a href="https://creativecommons.org/licenses/by/4.0/deed.es" target="_blank" rel="noopener">CC BY 4.0</a>, sobre un modelo libre de Unity Fan; pintura y kit de carreras propios. Letra: Barlow, de Jeremy Tribby (licencia OFL).${A.creditos || ''}</p>`, 'lado ancho', 'volver');
 }
@@ -226,7 +228,7 @@ function fichaMapa() {
   const azar = P.modo === 'azar', rec = recorrido(mapa), fav = mapa.clave?.[0] === 'm' || AR.mapas().some(m => m.como !== 'azar' && AR.firma(m.layout) === mapa.firma);
   panel(`<p class="sub">Mapa ${P.n} de ${P.mapas} · ${AMB[mapa.tema].nombre}</p><h2>${esc(mapa.nombre)}</h2><p>${Math.round(tr.meta - tr.s0)} m</p>${rec ? `<p class="mini">${rec}</p>` : ''}<div class="med">${mapa.oro.map(([e, t]) => `<span>${e} ${fmt(t)}</span>`).join('')}</div>${record ? `<p>🏆 Récord: <b>${fmt(record.t)}</b> de <b>${esc(record.name)}</b></p>` : ''}${azar ? '<h3>¿Os gusta?</h3>' : ''}${bot('turno', '▶ A CORRER', 1)}${azar ? `${bot('otro', '🎲 Otro mapa')}<div class="dosb">${bot('piezas', '🧩 Elegir piezas')}${bot('fav', fav ? '⭐ Guardado' : '☆ Guardar mapa')}</div>` : bot('salta', '⏭ Siguiente circuito')}`, 'lado');
 }
-function coloca() { C = F.newCar(tr); rec = []; recT = 0; cpN = 0; cps = []; ultCp = null; ventaja = 0; planta(); }
+function coloca() { C = F.newCar(tr); C.e.giroK = GIRO[cfg.giro][2]; rec = []; recT = 0; cpN = 0; cps = []; ultCp = null; ventaja = 0; planta(); }
 const viste = () => car.viste(pinta(quien().num), quien().num);
 /** Decide quién conduce. Si repite el mismo, sale sin más preguntas. */
 function turno() { const a = P.m.cur, i = T.siguiente(P); fin = null; if (i < 0) return finMapa(); guardaPartida(); if (P.prueba || i === a && P.m.j[i].salidas) { coloca(); viste(); return sal(1.2); } listo(); }
