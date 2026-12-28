@@ -1,8 +1,8 @@
 // La web publicada (o la carpeta dist servida en local), abierta y jugada como lo haría una persona.
-//   URL=https://fnha.github.io/Carreritas/ NAV=chromium|webkit node tests/directo.mjs   (sin URL: dist en local)
+//   URL=https://fnha.github.io/Berga-Mania/ NAV=chromium|webkit node tests/directo.mjs   (sin URL: dist en local)
 import http from 'http'; import fs from 'fs';
 const pw = await import(process.env.PW || 'playwright'), nav = process.env.NAV || 'chromium', movil = !!process.env.MOVIL, out = process.env.SALIDA || '.';
-let url = process.env.URL, srv; if (!url) { const D = process.env.DIST || 'dist'; srv = http.createServer((q, r) => { const f = D + '/' + (q.url.replace(/^\/Carreritas\//, '').split('?')[0] || 'index.html'); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('html') ? 'text/html' : 'text/javascript' }); r.end(fs.readFileSync(f)); }).listen(8190); url = 'http://127.0.0.1:8190/Carreritas/'; }
+let url = process.env.URL, srv; if (!url) { const D = process.env.DIST || 'dist'; srv = http.createServer((q, r) => { const f = D + '/' + (q.url.replace(/^\/Berga-Mania\//, '').split('?')[0] || 'index.html'); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': f.endsWith('html') ? 'text/html' : 'text/javascript' }); r.end(fs.readFileSync(f)); }).listen(8190); url = 'http://127.0.0.1:8190/Berga-Mania/'; }
 const gl = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'];
 const b = await pw[nav].launch(nav === 'chromium' ? { args: process.env.SIN3D ? ['--no-sandbox', '--disable-gpu', '--disable-3d-apis'] : gl, ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) } : {});
 const p = await b.newPage(movil ? { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true } : { viewport: { width: 640, height: 360 } });

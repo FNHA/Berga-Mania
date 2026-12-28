@@ -1,4 +1,4 @@
-// Monta el coche de Carreritas: carrocería base + kit de carreras propio (alerón, faldones, difusor, escapes, pilotos, dorsales), sombra ambiental y empaquetado.
+// Monta el coche de Berga-Mania: carrocería base + kit de carreras propio (alerón, faldones, difusor, escapes, pilotos, dorsales), sombra ambiental y empaquetado.
 // node herramientas/coche-monta.mjs base.json src/coche-datos.js [vista.json]
 import * as THREE from 'three'; import fs from 'fs';
 import { toCreasedNormals, mergeVertices, mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';

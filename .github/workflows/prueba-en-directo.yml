@@ -9,7 +9,7 @@ jobs:
       fail-fast: false
       matrix:
         include: [{nav: chromium}, {nav: chromium, movil: 1}, {nav: webkit}, {nav: webkit, movil: 1}]
-    env: {URL: 'https://fnha.github.io/Carreritas/', NAV: '${{ matrix.nav }}', MOVIL: '${{ matrix.movil }}'}
+    env: {URL: 'https://fnha.github.io/Berga-Mania/', NAV: '${{ matrix.nav }}', MOVIL: '${{ matrix.movil }}'}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
