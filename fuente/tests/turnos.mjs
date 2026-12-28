@@ -4,9 +4,9 @@ let malos = 0, prueba = (ok, q) => { if (!ok) { malos++; if (malos < 12) console
 for (let n = 1; n <= 16; n++) for (let rep = 0; rep < 60; rep++) {
   const P = T.nuevaPartida(Array.from({ length: n }, (_, i) => 'J' + i), { mapas: 1 + rep % 5, gasolina: [60, 120, 180][rep % 3] });
   while (T.quedan(P)) {
-    const m = T.empiezaMapa(P); prueba(m.j.every(j => j.fuel === P.gasolina), 'depósitos llenos'); let k = 0, ant = -1;
+    const antes2 = P.m && (P.m.j.some(j => j.best != null) ? T.orden(P) : P.m.orden); const m = T.empiezaMapa(P); if (antes2) prueba(String(m.orden) === String(antes2), 'no se respeta el orden'); prueba(m.j.every(j => j.fuel === P.gasolina), 'depósitos llenos'); let k = 0, ant = -1;
     for (let i; (i = T.siguiente(P)) >= 0;) {
-      prueba(++k < 3000, 'no acaba'); if (k > 3000) break; turnos++; prueba(m.j[i].fuel > 0, 'corre sin gasolina'); prueba(n === 1 || i !== m.lider, 'corre el líder'); if (i === ant) { seguidos++; prueba(m.j.every((j, q) => q === i || q === m.lider || j.fuel <= 0), 'repite habiendo otros con gasolina'); } ant = i;
+      prueba(++k < 3000, 'no acaba'); if (k > 3000) break; turnos++; prueba(m.j[i].fuel > 0, 'corre sin gasolina'); prueba(n === 1 || i !== m.lider, 'corre el líder'); const v = q => m.j[q].best ?? Infinity, pueden = m.j.map((_, q) => q).filter(q => m.j[q].fuel > 0 && (n === 1 || q !== m.lider)); prueba(pueden.every(q => v(q) <= v(i)), 'no corre el último'); if (ant >= 0 && pueden.includes(ant) && v(ant) === v(i)) prueba(i === ant, 'suelta el mando sin adelantar'); if (i === ant) seguidos++; ant = i;
       const sin = m.j.some((j, q) => !j.salidas && j.fuel > 0 && q !== i); if (m.j[i].salidas) prueba(!sin, 'repite alguien antes de que corran todos'); T.sale(P);
       // reinicios: sigue el mismo y la gasolina gastada no vuelve
       let j = m.j[i]; while (r() < .4 && j.fuel > 0) { const a = j.fuel; j.fuel = Math.max(0, j.fuel - r() * 15); prueba(m.cur === i && j.fuel <= a, 'reinicio'); }
@@ -16,4 +16,7 @@ for (let n = 1; n <= 16; n++) for (let rep = 0; rep < 60; rep++) {
   }
   const f = T.final(P); prueba(f.every((i, k) => !k || P.jug[f[k - 1]].puntos >= P.jug[i].puntos), 'final desordenado');
 }
+// Caso a mano: el último repite hasta adelantar, y al quedarse seco corre el siguiente por la cola.
+{ const P = T.nuevaPartida(['Ana', 'Luis', 'Eva'], { gasolina: 200 }); T.empiezaMapa(P); const corre = (q, t) => { const i = T.siguiente(P); prueba(i === q, `toca ${q} y sale ${i}`); T.sale(P); P.m.j[i].fuel -= t; T.acaba(P, t, []); };
+  corre(0, 30); corre(1, 31); corre(2, 33); corre(2, 32); prueba(T.presa(P, 2) === 1, 'presa de Eva'); corre(2, 30.5); corre(1, 34); prueba(T.presa(P, 1) === 2, 'presa de Luis'); corre(1, 30.2); corre(2, 35); P.m.j[2].fuel = 0; corre(1, 29); corre(0, 36); }
 console.log(`turnos: ${turnos} (${seguidos} seguidos del mismo), fallos ${malos}`); process.exit(malos ? 1 : 0);

@@ -35,7 +35,7 @@ export class Editor {
   estado() {
     const x = this.mal, c = this.casa, may = t => t[0].toUpperCase() + t.slice(1); if (!this.m.piezas.length) return ['', 'Añade la primera pieza. La salida y la meta ya están puestas.'];
     if (x) return ['ma', x.que === 'cruce' ? `${may(this.nombra(x.a))} choca con ${this.nombra(x.b)}. Cambia el giro o pasa por encima con una cuesta o una espiral.` : x.que === 'lejos' ? `${may(this.nombra(x.a))} se va demasiado lejos. Gira hacia dentro.` : x.que === 'alto' ? `${may(this.nombra(x.a))} queda demasiado alta. Baja con una cuesta.` : 'El mapa es demasiado largo. Quita alguna pieza.'];
-    if (this.humano) return ['bi', `✓ Listo: lo has acabado en ${this.humano.t.toFixed(2)} s`]; if (!c) return ['', 'El piloto lo está probando…'];
+    if (this.humano) return ['bi', `✓ Listo: lo has acabado en ${this.humano.t.toFixed(3)} s`]; if (!c) return ['', 'El piloto lo está probando…'];
     if (!this.vale()) { let k = -1; if (c.cae != null) { const i = this.tr.pts.findIndex(q => q.s >= c.cae); k = this.de[Math.max(0, i)]; } return ['ma', `El piloto no lo acaba limpio${k >= 0 ? ': se cae en ' + this.nombra(k) : ''}. Dale más carrerilla o un turbo antes, o acábalo tú al probarlo.`]; }
     return ['bi', `✓ Se puede correr. Vuelta de unos ${Math.round(c.t)} s`];
   }

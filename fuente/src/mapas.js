@@ -119,11 +119,11 @@ export function vuelta(tr, plan, { gas = 1, graba = 0, max = 75 } = {}) {
   const c = F.newCar(tr), g = [], cp = []; let r = 0, golpes = 0, peor = 0, ult = -9, cae = null;
   while (!c.done && c.t < max) {
     const a = F.autopilot(tr, c, plan); a.gas *= gas; const s0 = c.s, n0 = c.fell; F.step(tr, c, a); if (c.fell !== n0 && cae == null) cae = s0; if (c.hit > 2 && c.t - ult > .3) { golpes++; ult = c.t; peor = Math.max(peor, c.hit); }
-    if (cp.length < tr.cps.length && c.sTot >= tr.cps[cp.length]) cp.push(Math.round(c.t * 100) / 100);
+    if (cp.length < tr.cps.length && c.sTot >= tr.cps[cp.length]) cp.push(Math.round(c.t * 1000) / 1000);
     if (graba) { r += F.DT; if (r >= 1 / 30) { r -= 1 / 30; g.push([Math.round(c.p[0] * 100) / 100, Math.round(c.p[1] * 100) / 100, Math.round(c.p[2] * 100) / 100, ...c.q.map(x => Math.round(x * 1000) / 1000)]); } }
     if (c.fell > 2) break;
   }
-  return { t: c.done ? Math.round(c.t * 100) / 100 : 99, golpes, peor, caidas: c.fell, cae, cp, ghost: g };
+  return { t: c.done ? Math.round(c.t * 1000) / 1000 : 99, golpes, peor, caidas: c.fell, cae, cp, ghost: g };
 }
 
 /** El tiempo de la casa: la mejor vuelta limpia entre unas cuantas trazadas y ritmos. */

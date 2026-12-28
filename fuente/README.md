@@ -2,12 +2,12 @@
 
 Antes se llamaba Carreritas.
 
-Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cortos (20 a 35 s), al azar y construidos a la vista, o 12 circuitos fijos. Cada piloto tiene un depósito por mapa: quien va primero descansa y los demás gastan gasolina para batirle.
+Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cortos (20 a 35 s), al azar y construidos a la vista, o 12 circuitos fijos. Cada piloto tiene un depósito por mapa: quien va primero descansa y corre el último hasta que adelanta a alguien.
 
 ## Reglas (`src/turnos.js`)
-- Reiniciar la vuelta (○, R o ↺) es al momento y sigue la misma persona; la gasolina gastada no vuelve. El mando cambia de manos al acabar una vuelta. Si el depósito se vacía a media vuelta, esa vuelta se termina y cuenta, pero es la última.
+- Reiniciar la vuelta (○, R o ↺) es al momento y sigue la misma persona; la gasolina gastada no vuelve. Al empezar cada uno corre una vez; después corre siempre el último de los que tienen gasolina, hasta que adelanta a alguien o se queda seco (en la pausa puede rendirse en ese mapa). Si el depósito se vacía a media vuelta, esa vuelta se termina y cuenta, pero es la última.
 - Primero corren todos una vez; después, en rueda, los que no van ganando. Con dos jugadores repite el que va perdiendo.
-- El mapa acaba cuando nadie puede retar al primero. Puntos: 10, 6, 4, 3, 2 y 1. En el mapa siguiente sale primero quien va peor.
+- El mapa acaba cuando nadie puede retar al primero. Puntos: 10, 6, 4, 3, 2 y 1. En el mapa siguiente se sale en el orden en que se acabó el anterior, el ganador primero. El reloj, la gasolina y las sombras empiezan a contar cuando el coche arranca, no al decir «¡YA!».
 
 ## Mapas, récords y sombras
 - Al azar (`src/mapas.js`): se junta lo pedido en «Piezas» con curvas de enlace, se busca el orden que mejor se corre (`coste`: engancha pronto, guarda lo fuerte para el último tercio, no junta dos sustos, frena después de lo rápido) y se encadena sin cruces. El piloto automático tiene que acabarlo, también yendo despacio.
@@ -32,7 +32,7 @@ El coche no recibe nada que el jugador no haya mandado: ni guía al centro, ni i
 - En «Auto» mide lo que tarda la tarjeta gráfica y ajusta la nitidez poco a poco; solo si no basta baja la calidad.
 
 ## Pruebas (`tests/`)
-- Sin navegador: `piezas` (cada pieza con todos sus ajustes y mapas pedidos), `real` (el coche frente a una carrera real con los mismos mandos), `freno`, `rumbo`, `fisica`, `caidas`, `pista`, `turnos`, `entrada` (mandos de PS4 y Xbox en Chrome, Firefox y Linux).
+- Sin navegador: `piezas` (cada pieza con todos sus ajustes y mapas pedidos), `real` (el coche frente a una carrera real con los mismos mandos), `freno`, `rumbo`, `fisica`, `caidas`, `pista`, `turnos`, `entrada`; en navegador, `ultimo` (cola de turnos con tres pilotos) (mandos de PS4 y Xbox en Chrome, Firefox y Linux).
 - Con navegador: `partida` (una partida entera con mando), `editor` (sombras, récords, siguiente circuito, piezas, editor y enlaces), `version`, `sonido`, `marco`, `directo`. `PW` es la ruta de Playwright y `CHROME` la del navegador.
 - `partida` con `MANDO_REAL=1` usa un mando de PS4 virtual conectado al sistema (`mando-virtual.py`); se ejecuta en GitHub Actions, en Windows y en Linux, antes de publicar (flujo `previa`, rama `nueva`).
 - `lab/`: bancos de pruebas (`genera` y `novatos` para el generador, `mundo` y `juego` para fotos, y los de conducción). `herramientas/circuitos.mjs` elige los circuitos fijos.

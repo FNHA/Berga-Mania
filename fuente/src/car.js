@@ -62,6 +62,50 @@ let G; function mallas() { // de los datos empaquetados a geometrías: completa 
     G[k] = [[c.x, c.i, c.ci], [c.y, c.l, c.cl]].map(([o, n, corte]) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', at[0]); g.setAttribute('pid', at[1]); g.setAttribute('normal', at[2]); g.setAttribute('ao', at[3]); if (u) g.setAttribute('uv', u); g.setIndex(new THREE.BufferAttribute(new I(bin, o, n), 1)); if (corte) { g.addGroup(0, corte, 0); g.addGroup(corte, n - corte, 1); } g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 4); return g; });
   } G.e = D.c.e; G.w = D.c.w; return G;
 }
+// ---------- la sombra con detalle: el coche entero hecho holograma ----------
+const VFAN = `
+attribute float pid;attribute float ao;varying vec3 vN,vV;varying float vA;flat varying int vI;
+#ifdef DIBUJO
+varying vec2 vU;
+#endif
+void main(){vec3 p=position*ESC,n=normal;vI=int(pid+.5);vA=ao;
+#ifdef RUEDA
+p=(instanceMatrix*vec4(p,1.)).xyz;{mat3 M=mat3(instanceMatrix);n=M*(n/vec3(dot(M[0],M[0]),dot(M[1],M[1]),dot(M[2],M[2])));}
+#endif
+#ifdef DIBUJO
+vU=uv;
+#endif
+vec4 w=modelViewMatrix*vec4(p,1.);vV=w.xyz;vN=normalMatrix*n;gl_Position=projectionMatrix*w;}`;
+const FFAN = `
+uniform vec3 c;uniform float a;varying vec3 vN,vV;varying float vA;flat varying int vI;
+#ifdef DIBUJO
+uniform sampler2D uMap;varying vec2 vU;
+#endif
+void main(){
+#ifdef DIBUJO
+ vec4 tx=texture2D(uMap,vU);if(tx.a<.5)discard;gl_FragColor=vec4(mix(c*.12,vec3(1.15),tx.r),.92*a);
+#else
+ if(vI>12){gl_FragColor=vec4(mix(c,vec3(1.),.6)*2.2,.9*a);return;}
+ vec3 N=normalize(vN),V=normalize(-vV),L=normalize(vec3(.35,.8,.5));if(!gl_FrontFacing)N=-N;
+ float f=pow(1.-clamp(abs(dot(N,V)),0.,1.),2.2),d=.30+.70*max(dot(N,L),0.),h=pow(max(dot(reflect(-V,N),L),0.),22.);
+ float k=vI==0?1.:vI<3?.24:vI==3?.15:vI==4?.06:vI==7?.12:vI==12?.14:.8;
+ vec3 base=(vI==5||(vI>7&&vI<11))?mix(c,vec3(1.),.55):c;
+ gl_FragColor=vec4(base*k*d*mix(.45,1.,vA)*1.15+c*f*1.25+vec3(h*.55),min(1.,.55+.35*f+.3*h)*a);
+#endif
+}`;
+/** Devuelve el coche de una sombra: mismo modelo que se conduce, con ruedas y dorsal. */
+export function fantasmaFino() {
+  const g = mallas(), root = new THREE.Group(), u = { c: { value: new THREE.Color() }, a: { value: 1 } }, uMap = { value: null }; root.position.set(0, -HC, Z0);
+  const mat = (def, o) => new THREE.ShaderMaterial({ vertexShader: VFAN, fragmentShader: FFAN, uniforms: { ...u, uMap }, defines: { ESC: g.e.toFixed(4), ...def }, transparent: true, depthWrite: false, toneMapped: false, ...o });
+  const pon = (x, orden) => { x.renderOrder = orden; x.frustumCulled = false; root.add(x); return x; };
+  const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), EU = new THREE.Euler(), PV = new THREE.Vector3(), SV = new THREE.Vector3();
+  const ruedas = (m, orden) => { const R = new THREE.InstancedMesh(g.rueda[1], m, 4); EJES.forEach(([x, z, w], i) => R.setMatrixAt(i, M4.compose(PV.set(x, RUEDA, z), Q.setFromEuler(EU.set(0, x < 0 ? Math.PI : 0, 0)), SV.set(w / g.w, 1, 1)))); return pon(R, orden); };
+  // primero solo la profundidad, para que no se transparenten las tripas; luego el color
+  pon(new THREE.Mesh(g.cuerpo[1], mat({}, { colorWrite: false, depthWrite: true, side: THREE.DoubleSide })), 43); ruedas(mat({ RUEDA: 1 }, { colorWrite: false, depthWrite: true, side: THREE.DoubleSide }), 43);
+  pon(new THREE.Mesh(g.cuerpo[1], mat({}, { side: THREE.DoubleSide })), 44); ruedas(mat({ RUEDA: 1 }, { side: THREE.DoubleSide }), 44);
+  const dorsal = pon(new THREE.Mesh(g.dorsal[1], mat({ DIBUJO: 1 })), 45); let puesto = null;
+  return { root, uniforms: u, dorsal(num) { if (num === puesto) return; puesto = num; dorsal.visible = !!num; if (!num) return; uMap.value?.dispose(); uMap.value = lienzo(256, 256, x => { x.fillStyle = '#fff'; x.beginPath(); x.arc(128, 128, 122, 0, 7); x.fill(); x.lineWidth = 10; x.strokeStyle = '#111'; x.beginPath(); x.arc(128, 128, 110, 0, 7); x.stroke(); x.fillStyle = '#111'; x.font = 'italic 900 160px Titulos,"Arial Black",Arial,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(String(num), 124, 138, 190); }); } };
+}
 export function makeCar() {
   const g = mallas(), root = new THREE.Group(), body = new THREE.Group(); body.position.set(0, -HC, Z0); root.add(body);
   const uAc = { value: new THREE.Color(1, 1, 1) }, uCol = { value: MAT.map(m => new THREE.Color(m[0])) }, uMat = { value: MAT.map(m => new THREE.Vector4(m[1], m[2], m[3], m[4])) }, uEmi = { value: MAT.map(() => new THREE.Color(0, 0, 0)) }, E = uEmi.value;

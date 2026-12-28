@@ -19,7 +19,7 @@ button,input{font:inherit;color:#fff;border:0;border-radius:0;cursor:pointer}
 #izq{top:max(1em,env(safe-area-inset-top));left:max(1.4em,env(safe-area-inset-left));width:27em}
 #quien{background:var(--jug);transform:skewX(-10deg);text-shadow:0 .06em .2em rgba(0,0,0,.55)}#quien>div{display:flex;align-items:baseline;gap:.5em;transform:skewX(10deg);padding:.1em .9em;font-size:2.7em;line-height:1.25}#nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:inherit}#time{font-size:1.25em;line-height:1}
 #tabla{margin-top:.5em}.tf{padding:.3em .9em .55em;margin-top:.3em;background:rgba(9,13,28,.72)}.tf.yo{background:rgba(40,52,92,.86);box-shadow:inset .35em 0 0 var(--jug)}.tf.no{opacity:.62}.tf>div{display:flex;align-items:center;gap:.5em;font-size:1.9em;line-height:1.3}.tf b{font-weight:inherit}
-.tf span{width:1em;color:#aab6d4}.tf em{flex:1;min-width:0;font-style:inherit;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tf u{display:block;height:.85em;margin-top:.15em;background:rgba(255,255,255,.2);overflow:hidden;transform:skewX(-18deg)}.tf u i{display:block;height:100%;width:100%;transform-origin:left;background:var(--ve)}.tf u.med i{background:var(--am)}.tf u.low i{background:var(--ro)}.tf u.low{animation:low .42s infinite alternate}
+.tf span{width:1em;color:#aab6d4}s{text-decoration:none;color:#ff8d80;font-size:.82em;font-weight:700;white-space:nowrap}.tf em{flex:1;min-width:0;font-style:inherit;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.tf u{display:block;height:.85em;margin-top:.15em;background:rgba(255,255,255,.2);overflow:hidden;transform:skewX(-18deg)}.tf u i{display:block;height:100%;width:100%;transform-origin:left;background:var(--ve)}.tf u.med i{background:var(--am)}.tf u.low i{background:var(--ro)}.tf u.low{animation:low .42s infinite alternate}
 #dcha{top:max(1em,env(safe-area-inset-top));right:max(1.4em,env(safe-area-inset-right));width:22em;text-align:right}
 #mapa{font-size:1.75em;line-height:1.2;padding:.2em .7em}#mapa small{display:block;color:#b7c3e2;font-size:.72em}#rivalt{font-size:1.75em;padding:.12em .7em;margin-top:.25em}#rivalt small{color:#b7c3e2;font-size:.75em}
 #recor{font-size:1.75em;padding:.12em .7em;margin-top:.25em;color:#ffd35a}#recor small{color:#b7c3e2;font-size:.75em}
@@ -72,7 +72,7 @@ h1{white-space:nowrap}
 <canvas id="c"></canvas>
 <div id="hud">
 <div id="centro"><div id="parcial"></div></div>
-<div id="izq"><div id="quien"><div><b id="nom"></b><span id="time">0.00</span></div></div><div id="tabla"></div></div>
+<div id="izq"><div id="quien"><div><b id="nom"></b><span id="time">0.000</span></div></div><div id="tabla"></div></div>
 <div id="dcha"><div class="pl" id="mapa"><div></div></div><div class="pl" id="rivalt"><div></div></div><div class="pl" id="recor"><div></div></div><div class="pl" id="meds"><div></div></div></div>
 <div id="vel"><b id="kmh">0</b><small>km/h · <span id="mar">N</span></small><div id="rpm"><i></i></div></div></div>
 <div id="popwrap"><div id="count"></div><div id="pop"></div><div id="obra"><div id="obrat"></div><b id="pieza"></b><div id="obrab"><i></i></div></div></div>
@@ -85,5 +85,5 @@ h1{white-space:nowrap}
   addEventListener('error', e => di(!con3d() ? 'Este navegador tiene apagados los gráficos 3D (WebGL 2). Prueba con Chrome o Safari actualizados y, en el ordenador, activa la «aceleración por hardware» en los ajustes.' : e.target && e.target.src ? 'No se ha descargado una parte del juego. Mira la conexión y recarga la página.' : 'El juego no ha podido arrancar (' + (e.message || 'error') + '). Recarga la página.'), true); })();
 </script>
 <script>window.MUSICA_URL = 'musica-datos.a67588c8.js';</script><script src="coche-datos.952cb625.js"></script><script src="sonido-datos.97248ef9.js"></script>
-<script src="juego.021b0c19.js"></script>
+<script src="juego.b344ec7b.js"></script>
 </body></html>
