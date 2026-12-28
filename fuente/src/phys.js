@@ -96,9 +96,7 @@ export function step(tr, c, inp, dt = DT) {
     }
   }
   c.nc = Nc; c.np = enPista ? [n[0], n[1], n[2]] : null;
-  // --- gravedad (en el looping la cuesta frena menos)
-  if (T.loop && enPista) { const gn = -G * n[1], kt = .35; c.v[0] += (n[0] * (gn * (1 - kt) - 12)) * dt; c.v[1] += (-G * kt + n[1] * (gn * (1 - kt) - 12)) * dt; c.v[2] += (n[2] * (gn * (1 - kt) - 12)) * dt; }
-  else c.v[1] -= (c.suelo ? G : G_AIRE) * dt;
+  c.v[1] -= (c.suelo ? G : G_AIRE) * dt;
   c.vel = Math.hypot(c.v[0], c.v[1], c.v[2]);
   // --- suspensión
   let toca = 0; const topes = [], comp0 = c.comp.slice();
@@ -108,10 +106,10 @@ export function step(tr, c, inp, dt = DT) {
     if (!W.gap && Math.abs(W.d) < HALF + .4 && W.h > -.9 && cs > .35) x = L0 - W.h / cs;
     if (x > 0) {
       toca++;
-      const vn = velEn(c, r, W.n), F = Math.max(0, P.k * Math.min(x, P.tope) + P.k3 * Math.pow(Math.min(x, P.tope), 3) * .5 - (vn < 0 ? P.cb : P.cr) * vn);
-      impulso(c, r, W.n[0] * F * dt, W.n[1] * F * dt, W.n[2] * F * dt);
+      const m = T.loop ? n : W.n, vn = velEn(c, r, W.n), F = Math.max(0, P.k * Math.min(x, P.tope) + P.k3 * Math.pow(Math.min(x, P.tope), 3) * .5 - (vn < 0 ? P.cb : P.cr) * vn);
+      impulso(c, r, m[0] * F * dt, m[1] * F * dt, m[2] * F * dt);
       c.carga[i] += (F - c.carga[i]) * Math.min(1, dt * 45);
-      if (x > P.tope) topes.push([r, W.n.slice(), x - P.tope, masaInv(c, r, W.n)]);
+      if (x > P.tope) topes.push([r, W.n.slice(), x - P.tope, masaInv(c, r, W.n), m === n ? n.slice() : null]);
     } else c.carga[i] *= Math.max(0, 1 - dt * 30);
     c.toca[i] = x > 0 ? 1 : 0; c.comp[i] = clamp(x, -.06, P.tope + .02);
   }
@@ -123,8 +121,8 @@ export function step(tr, c, inp, dt = DT) {
   // --- topes de suspensión y carrocería contra el suelo
   if (antes && !c.air && c.airT > .12) c.landed = Math.max(c.landed, -dot(c.v, n));
   const golpe0 = -dot(c.v, n);
-  for (let it = 0; it < 5 && topes.length; it++) for (const [r, m, pen, K] of topes) {
-    const vn = velEn(c, r, m), bias = Math.min(2.5, pen * 14); if (vn < bias) { const j = (bias - vn) / K; impulso(c, r, m[0] * j, m[1] * j, m[2] * j); }
+  for (let it = 0; it < 5 && topes.length; it++) for (const [r, m, pen, K, d] of topes) {
+    const vn = velEn(c, r, m), bias = Math.min(2.5, pen * 14); if (vn < bias) { const j = (bias - vn) / K, e = d || m; impulso(c, r, e[0] * j, e[1] * j, e[2] * j); }
   }
   if (topes.length && golpe0 > 6) c.landed = Math.max(c.landed, golpe0);
   if (!c.air) c.airT = 0;
@@ -145,20 +143,14 @@ function conduce(c, inp, T, dt) {
   const vf = dot(c.v, F), vd = dot(c.v, D), wr = -dot(c.w, n), v = Math.hypot(vf, vd), pisa = inp.brake > .1;
   if (T.boost && Math.abs(T.d) < 6 && vf > 0) e.turboT = E.turboT;
   for (let i = 0; i < 4; i++) cargas[i] = c.toca[i] ? Math.max(.01, c.carga[i]) : 0;
-  const de = T.loop ? 1 : Math.abs(c.u[1]), S = fuerzas(e, vf, vd, wr, c.st, inp.gas, inp.brake, cargas, dt, inclina(de, .3, .7), inclina(de, .4, .7));
-  let ax = S[0], ay = S[1], aw = S[2]; const g = giroMax(v); c.amax = Math.max(8, v * g);
-  if (T.loop && vf > 12) { // el looping es de un solo carril: lleva al coche por el centro y el volante solo lo desplaza
-    const psi = Math.atan2(dot(c.v, T.r), dot(c.v, T.t));
-    if (T.roll) { const g = T.d * T.tw; ay = clamp(v * v * (T.kr - g * T.tw / (1 + g * g)) + v * 9 * (clamp(c.st * .12 - T.d * .03, -.22, .22) - psi) + G * D[1] * .35, -170, 170); } // en el tirabuzón, lejos del centro la pista gira más deprisa
-    else ay = clamp(v * v * T.kr + v * 5 * (clamp(c.st * .16 - T.d * .012, -.2, .2) - psi) + G * D[1] * .35, -90, 90);
-    aw = clamp((ay / v + 6 * Math.atan2(vd, vf) - wr) * 45, -40, 40); c.amax = 60;
-  }
+  const de = Math.abs(c.u[1]), S = fuerzas(e, vf, vd, wr, c.st, inp.gas, inp.brake, cargas, dt, inclina(de, .3, .7), inclina(de, .4, .7));
+  const ax = S[0], ay = S[1], aw = S[2], g = giroMax(v); c.amax = Math.max(8, v * g);
   const b = -P.bajaD, h = -P.bajaF, x = ax * dt, y = ay * dt;
   impulso(c, [n[0] * h, n[1] * h, n[2] * h], F[0] * x, F[1] * x, F[2] * x); impulso(c, [n[0] * b, n[1] * b, n[2] * b], D[0] * y, D[1] * y, D[2] * y); par2(c, n, aw * dt);
   // --- lo que necesitan el humo, el sonido, la cámara y el marcador
   const cruza = e.desl[0] + e.desl[1] + e.desl[2] + e.desl[3] > 1 && v > 8 ? clamp(Math.abs(vd) / 7, 0, 1) : 0;
   c.frenoD = pisa ? c.frenoD + dt : 0; c.beta = v > 3 ? Math.atan2(vd, vf) : 0; c.giro = c.aireG = wr;
-  c.dr += (cruza - c.dr) * Math.min(1, dt * 14); c.drOn = cruza > .15 ? 1 : 0; c.patina[0] = c.patina[1] = T.loop ? 0 : e.exige;
+  c.dr += (cruza - c.dr) * Math.min(1, dt * 14); c.drOn = cruza > .15 ? 1 : 0; c.patina[0] = c.patina[1] = e.exige;
   c.delta += (c.st * lerp(.46, .17, Math.min(1, v / 60)) - c.delta) * Math.min(1, dt * 30);
   c.marcha = Math.max(1, e.marcha); c.cambio = e.modo === 1 ? 1 : 0; c.rpm = e.rpm / E.rpm;
 }
@@ -210,9 +202,8 @@ function vigila(tr, c, inp, T, dt) {
   if (c.suelo === 4 && !T.loop && !T.gap && !T.rampa && Math.abs(c.d) < HALF - 1.5 && c.v[0] * T.t[0] + c.v[1] * T.t[1] + c.v[2] * T.t[2] > 12) { c.segT += dt; if (c.segT > .25) { c.segT = 0; c.seguro = { s: c.s, v: c.vel }; } }
   c.fuera = T.h < -4 || Math.abs(T.d) > HALF + 9 || c.p[1] < -4.3 ? c.fuera + dt : 0;
   c.volcado = !c.air && c.suelo < 3 || dot(c.u, T.n) < .2 && T.h < 1.6 ? c.volcado + dt : 0;
-  const al = dot(c.f, T.t); c.parado = (c.vel < 2.5 && c.t > 1.5 || c.vel < 14 && al < .4 || al < -.3 && dot(c.v, T.t) < -3) && inp.gas > .3 && !c.air ? c.parado + dt : 0; // quieto, encajado o en sentido contrario
-  if (c.parado > .7 && Math.abs(T.d) < HALF && !T.loop && !T.gap) { const st = c.sTot; coloca(tr, c, c.s, clamp(T.d, -HALF + 3, HALF - 3), 16); c.sTot = st; c.recoloca = 1; } // encajado contra el muro: se endereza y sigue
-  else if (c.fuera > .3 || c.volcado > 1.3 || c.parado > .7 || c.airT > 4.5) respawn(tr, c);
+  c.parado = c.vel < 2.5 && c.t > 1.5 && inp.gas > .3 && !c.air ? c.parado + dt : 0; // solo para avisar: de un muro se sale dando marcha atrás
+  if (c.fuera > .3 || c.volcado > 1.3 || c.airT > 4.5) respawn(tr, c); // fuera de la pista o volcado: vuelve al último sitio seguro
 }
 export function respawn(tr, c) {
   const s = Math.max(6, c.seguro.s - 45), i0 = sampleAt(tr, s).i; let v = clamp(c.seguro.v * .8, 25, 62);
@@ -236,7 +227,8 @@ export function planea(tr, trazada = () => 0, k = 1) {
 export function autopilot(tr, c, plan) {
   const v = Math.max(c.vel, 8), Ld = 6 + v * .2, q = sampleAt(tr, c.s + Ld), i = q.i, d = plan ? plan.d[i] : 0;
   const o = [q.p[0] + q.r[0] * d - c.p[0], q.p[1] + q.r[1] * d - c.p[1], q.p[2] + q.r[2] * d - c.p[2]], T = c.q2, D = cross(norm(c.v[0] || c.v[1] || c.v[2] ? c.v : c.f), T.n);
-  const dist = Math.hypot(...o) || 1, w = 2 * v * clamp(dot(o, D) / dist, -1, 1) / dist, steer = clamp((w + (w - c.giro) * .7) / Math.max(.3, giroMax(v)), -1, 1); // giro que pide la curva, adelantado a lo que tarda el coche
+  let dist = Math.hypot(...o) || 1, lat = dot(o, D); if (T.loop || q.loop) { const psi = Math.atan2(dot(c.v, T.r), dot(c.v, T.t)); dist = Ld; lat = (d - c.d) * Math.cos(psi) - Ld * Math.sin(psi) + T.kr * Ld * Ld / 2; } // dentro de la rosca, lo que hay delante se mide sobre el asfalto
+  const w = 2 * v * clamp(lat / dist, -1, 1) / dist, steer = clamp((w + (w - c.giro) * .7) / Math.max(.3, giroMax(v)), -1, 1); // giro que pide la curva, adelantado a lo que tarda el coche
   const de = c.vel - (plan ? plan.vm[Math.min(tr.N - 1, c.i + 2)] : 200);
   return { steer: Math.abs(steer) < .015 ? 0 : steer, gas: de > .8 ? 0 : 1, brake: de > 3 ? 1 : 0, digital: false };
 }

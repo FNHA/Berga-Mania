@@ -85,7 +85,7 @@ export function fuerzas(e, vf, vd, wr, st, gas, freno, carga, dt, pega = 1, tira
   }
   // --- marcha atrás
   if (freno > .1 && vf < E.vReversa && Math.abs(vd) < 2) e.reversa = 1;
-  if (gas > .1 && (vf > 0 || Math.abs(vd) > 2)) e.reversa = 0;
+  if (gas > .1 && (vf > -.6 || Math.abs(vd) > 2)) e.reversa = 0; // casi parado ya vale: con la trasera contra un muro nunca llega a ir hacia delante
   if (gas < .1 && freno < .1) e.reversa = vf > 0 || Math.abs(vf) < 2 ? 0 : 1;
   if (vf > 0 && e.turboT > 0) e.reversa = 0;
   // --- motor: pierde tracción cuanto más se cruza el coche, y no empuja mientras cambia de marcha

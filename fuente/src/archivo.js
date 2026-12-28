@@ -4,8 +4,10 @@ import { TIPOS, nuevaPieza, LIMITE } from './piezas.js';
 import { TEMAS } from './mapas.js';
 const lee = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, pon = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, quita = k => { try { localStorage.removeItem(k); } catch { /* da igual */ } };
 const AZAR = 24; // cuántos mapas al azar ya corridos se recuerdan; los que se guardan a propósito no caducan
+/** ¿Lleva looping o tirabuzón? Sus récords de cuando el coche iba guiado no valen. */
+export const conRosca = l => l.some(x => x[0] === 'O' || x[0] === 'T');
 /** Nombre único de un trazado: el récord vale solo para ese circuito con esa física. */
-export const firma = l => 'ca.record.' + (() => { let h = 7; for (const c of JSON.stringify([l, F.P])) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); })();
+export const firma = l => 'ca.record.' + (() => { let h = 7; for (const c of JSON.stringify(conRosca(l) ? [l, F.P, 'sin guía'] : [l, F.P])) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); })();
 
 // ---------- sombras: 14 bytes por muestra en vez de 50 ----------
 export function empaca(g) { if (!g || !g.length) return ''; const a = new Int16Array(g.length * 7); g.forEach((q, i) => { for (let k = 0; k < 7; k++) a[i * 7 + k] = Math.max(-32767, Math.min(32767, Math.round(q[k] * (k < 3 ? 30 : 32767)))); }); const b = new Uint8Array(a.buffer); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }
@@ -26,7 +28,7 @@ const nuevoId = () => Date.now().toString(36) + Math.floor(Math.random() * 1296)
 /** Guarda un mapa. `como`: 'mano', 'fav' (al azar, guardado a propósito) o 'azar' (al azar, porque alguien lo ha corrido). */
 export function guardaMapa(m, como) {
   const l = mapas(), i = l.findIndex(x => m.id ? x.id === m.id : firma(x.layout) === firma(m.layout)), v = i >= 0 ? l[i] : null, c = m.casa;
-  const o = { id: v?.id || m.id || nuevoId(), nombre: m.nombre, tema: m.tema, semilla: m.semilla || 1, layout: m.layout, y0: m.y0, plan: m.plan, ...(m.piezas ? { piezas: m.piezas } : {}), casa: { t: c.t, cp: c.cp, f: c.f, k: c.k, ...(c.humano ? { humano: 1 } : {}) }, como: v && v.como !== 'azar' && como === 'azar' ? v.como : como, cuando: Date.now() };
+  const o = { id: v?.id || m.id || nuevoId(), nombre: m.nombre, tema: m.tema, semilla: m.semilla || 1, layout: m.layout, y0: m.y0, plan: m.plan, ...(m.piezas ? { piezas: m.piezas } : {}), casa: { v: 2, t: c.t, cp: c.cp, f: c.f, k: c.k, ...(c.humano ? { humano: 1 } : {}) }, como: v && v.como !== 'azar' && como === 'azar' ? v.como : como, cuando: Date.now() };
   if (v) l.splice(i, 1); l.unshift(o); const az = l.filter(x => x.como === 'azar'); for (const x of az.slice(AZAR)) { l.splice(l.indexOf(x), 1); quita(firma(x.layout)); }
   for (let k = 0; k < 6; k++) { if (pon('ca.mapas', l)) return o.id; const x = l.filter(x => x.como === 'azar' && x !== o).pop(); if (!x) return null; l.splice(l.indexOf(x), 1); quita(firma(x.layout)); } return null;
 }

@@ -1,7 +1,0 @@
-// El tirabuzón a varias velocidades: ¿se queda pegado?, ¿por dónde sale?
-import { buildTrack, dot } from '../src/track.js'; import * as F from '../src/phys.js';
-for (const [L, n, R] of [[110, 1, 7], [130, 1, 7], [130, 1, 8], [140, 1, 9], [150, 1, 10], [240, 2, 8]]) {
-  const tr = buildTrack([['S', 60, { salida: 1 }], ['S', 60], ['T', L, n, R], ['S', 80], ['S', 210, { meta: 1 }]], 14), i0 = tr.pts.findIndex(p => p.roll), i1 = tr.pts.findLastIndex(p => p.roll); let q = 0; for (let i = 0; i < tr.N - 1; i++) { const a = tr.pts[i], b = tr.pts[i + 1]; q = Math.max(q, Math.acos(Math.min(1, dot(a.up, b.up)))); }
-  const o = []; for (const v of [20, 28, 36, 45, 55, 65, 75, 88]) for (const [d, st] of [[0, 0], [5, 0], [-5, .5], [0, 1]]) { const c = F.newCar(tr, tr.pts[i0].s - 30, v); F.coloca(tr, c, tr.pts[i0].s - 30, d, v); let hm = 0, hn = 9, dm = 0, aire = 0, hit = 0; while (c.s < tr.pts[i1].s + 50 && c.t < 12 && !c.fell) { F.step(tr, c, { steer: st, gas: 1, brake: 0 }); if (c.s > tr.pts[i0].s && c.s < tr.pts[i1].s) { hm = Math.max(hm, c.h); hn = Math.min(hn, c.h); dm = Math.max(dm, Math.abs(c.d)); aire += c.air ? F.DT : 0; hit = Math.max(hit, c.hit); } } o.push(`v${v} d${d} st${st}: ${c.fell ? 'CAE en +' + (c.s - tr.pts[i0].s | 0) : 'ok'} h ${hn.toFixed(2)}..${hm.toFixed(2)} lat ${dm.toFixed(1)} aire ${aire.toFixed(2)} golpe ${hit.toFixed(0)} sale ${c.vel.toFixed(0)}`); }
-  console.log(`== L${L} x${n} R${R} · quiebro ${(q * 57.3).toFixed(1)}° · arco ${(tr.pts[i1].s - tr.pts[i0].s).toFixed(0)}`); console.log(o.join('\n'));
-}

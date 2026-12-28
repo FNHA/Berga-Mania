@@ -10,7 +10,7 @@ export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-// S recta [largo,{dy,turbo,x,y,salida,meta,baches,alto}] · C curva [radio, grados (+ derecha), {peralte, dy, turbo}] · R rampa · G hueco · L aterrizaje · O looping · T tirabuzón [largo, vueltas (+ derecha), radio]
+// S recta [largo,{dy,turbo,x,y,salida,meta,baches,alto}] · C curva [radio, grados (+ derecha), {peralte, dy, turbo}] · R rampa · G hueco · L aterrizaje · O looping · T tirabuzón [largo, vueltas (+ derecha), radio del tubo]
 export const LAYOUT = [
   ['S', 64], ['S', 36, { turbo: 1 }], ['S', 40],
   ['C', 100, 45, { peralte: 6 }], ['C', 100, -45, { peralte: 6 }],
@@ -32,11 +32,27 @@ export const LAYOUT = [
   ['S', 40],
 ];
 
+// Figura de rosca: la marcha gira alrededor de un eje tumbado que forma con ella el ángulo `al`; `R` es el radio de la curva y `giro` lo que da la vuelta.
+// `hondo` ahueca el asfalto: con 1 un coche que va recto ni se acerca ni se aleja del centro; con algo más, la propia forma lo recoge. Coordenadas: [delante, arriba, al lado]
+function rosca(R, al, giro, f, hondo = 0) {
+  const ca = Math.cos(al), sa = Math.sin(al), pico = 1 / (R * sa), L = giro / (pico * (1 - f)), n = Math.round(L / STEP), h = L / n, m = 6, w = t => clamp(Math.min(t, 1 - t) / f, 0, 1), pts = []; let th = 0, x = 0, y = 0, z = 0;
+  for (let i = 0; i < n; i++) {
+    const c = Math.cos(th), s = Math.sin(th); pts.push({ p: [x, y, z], u: [-sa * s, c, ca * s], c: hondo * pico * w(i / n) * ca * ca / sa });
+    for (let j = 0; j < m; j++) { const d = pico * w((i + (j + .5) / m) / n) * h / m, a = th + d / 2; th += d; x += (ca * ca + sa * sa * Math.cos(a)) * h / m; y += sa * Math.sin(a) * h / m; z += ca * sa * (1 - Math.cos(a)) * h / m; }
+  }
+  return { pts, fin: [x, y, z], L };
+}
+const HECHAS = {};
+/** Looping de radio R que sale `lat` metros al lado. */
+function bucle(R, lat) { return HECHAS['O' + R + '_' + lat] ||= (() => { let a = .9, b = Math.PI / 2; for (let i = 0; i < 40; i++) { const m = (a + b) / 2; if (rosca(R, m, 2 * Math.PI, .2).fin[2] > lat) a = m; else b = m; } return rosca(R, (a + b) / 2, 2 * Math.PI, .2); })(); }
+/** Tirabuzón de `L` metros, con `n` vueltas por dentro de un tubo de radio `r`. */
+function tubo(L, n, r) { return HECHAS['T' + L + '_' + n + '_' + r] ||= (() => { const f = n > 1 ? .2 : .3, pico = n * 2 * Math.PI / (L * (1 - f)), sa = clamp(r * pico, .3, .8); return rosca(1 / (pico * sa), Math.asin(sa), n * 2 * Math.PI, f, 1.4); })(); }
+
 export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
   const pts = [], bordes = [];
   let p = p0, yaw = yaw0, pz = 0;
   const fwd = y => [Math.sin(y), 0, Math.cos(y)], der = y => [-Math.cos(y), 0, Math.sin(y)];
-  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, roll: 0, pz, ...o });
+  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, roll: 0, cv: 0, pz, ...o });
   layout.forEach(([k, a, b, c], idx) => {
     bordes.push(pts.length); pz = idx;
     if (k === 'S' || k === 'R' || k === 'G' || k === 'L') {
@@ -57,21 +73,10 @@ export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
         for (let j = 0; j < m; j++) { const tt = (i + (j + .5) / m) / n, dk = sg * kur(tt) * h / m; y -= dk / 2; q = add(q, fwd(y), h / m); y -= dk / 2; }
       }
       yaw = y; p = [q[0], y0p + (o.dy || 0), q[2]];
-    } else if (k === 'O') {
-      const R = a, f = .2, L = 2 * Math.PI * R / (1 - f), n = Math.round(L / STEP), h = L / n, m = 6, fw = fwd(yaw), sd = der(yaw), kur = t => clamp(Math.min(t, 1 - t) / f, 0, 1) / R;
-      let x = 0, y = 0, th = 0;
-      for (let i = 0; i < n; i++) {
-        const t = i / n, l = b * sm5(t);
-        push(add(add(add(p, fw, x), [0, 1, 0], y), sd, l), { up: norm(add([-fw[0] * Math.sin(th), 0, -fw[2] * Math.sin(th)], [0, 1, 0], Math.cos(th))), loop: 1 });
-        for (let j = 0; j < m; j++) { const dk = kur((i + (j + .5) / m) / n) * h / m; th += dk / 2; x += Math.cos(th) * h / m; y += Math.sin(th) * h / m; th += dk / 2; }
-      }
-      p = add(add(add(p, fw, x), [0, 1, 0], y), sd, b);
-    } else if (k === 'T') { // la pista enrosca alrededor de un eje que pasa por encima: el coche va pegado por dentro
-      const L = a, R = c, f = .3, fw = fwd(yaw), sd = der(yaw), sg = Math.sign(b), tot = Math.abs(b) * 2 * Math.PI, w = t => sm5(clamp(Math.min(t, 1 - t) / f, 0, 1)) / (1 - f); let ph = 0, l = 0; const F = [0], K = 400;
-      for (let i = 0; i < K; i++) { const d = w((i + .5) / K) * tot / K; ph += d; F.push(ph); l += Math.hypot(L / K, R * d); } const n = Math.round(l / STEP); let q = 0, ac = 0;
-      for (let i = 0; i < n; i++) { while (q < K - 1) { const d = Math.hypot(L / K, R * (F[q + 1] - F[q])); if (ac + d > l * i / n) break; ac += d; q++; } const d = Math.hypot(L / K, R * (F[q + 1] - F[q])), g = clamp((l * i / n - ac) / d, 0, 1), z = (q + g) / K * L, an = (F[q] + (F[q + 1] - F[q]) * g) * tot / ph, si = Math.sin(an) * sg, co = Math.cos(an);
-        push(add(add(add(p, fw, z), [0, 1, 0], R * (1 - co)), sd, R * si), { up: norm(add([-sd[0] * si, 0, -sd[2] * si], [0, 1, 0], co)), loop: 1, roll: 1 }); }
-      p = add(p, fw, L);
+    } else if (k === 'O' || k === 'T') { // el looping y el tirabuzón son la misma figura: la marcha gira alrededor de un eje tumbado. Así la pista solo se curva hacia arriba, nunca de lado, y se pasan con el volante recto
+      const g = k === 'O' ? bucle(a, Math.abs(b)) : tubo(a, Math.abs(b), c), sg = Math.sign(b), fw = fwd(yaw), sd = der(yaw), p0 = p, mundo = v => [fw[0] * v[0] + sd[0] * v[2] * sg, v[1], fw[2] * v[0] + sd[2] * v[2] * sg];
+      for (const q of g.pts) push(add(p0, mundo(q.p)), { up: mundo(q.u), loop: 1, ...(k === 'T' ? { roll: 1, cv: q.c } : {}) });
+      p = add(add(p0, fw, g.fin[0]), sd, g.fin[2] * sg);
     }
   });
   return { pts, p, yaw, bordes };
@@ -108,7 +113,7 @@ export function buildTrack(layout = LAYOUT, y0 = 14) {
   });
   pts.forEach((q, i) => {
     const a = W(i - 1), b = W(i + 1), ds = a.len + q.len, d = sub(b.t, a.t);
-    q.kr = dot(d, q.r) / ds; q.ku = dot(d, q.up) / ds; q.tw = dot(sub(b.r, a.r), q.up) / ds;
+    q.kr = dot(d, q.r) / ds; q.ku = dot(d, q.up) / ds; q.tw = dot(sub(b.r, a.r), q.up) / ds; q.dcv = (b.cv - a.cv) / ds;
   });
   const im = layout.findIndex(l => l[2] && l[2].meta), tr = { pts, length: s, N, layout, bordes, abierta, y0, error: abierta ? 0 : Math.hypot(...sub(fin, [0, y0, 0])) };
   tr.s0 = abierta ? 26 : 6; tr.meta = abierta ? pts[bordes[im]].s : s;
@@ -119,7 +124,7 @@ export function buildTrack(layout = LAYOUT, y0 = 14) {
   return tr;
 }
 
-const nuevo = () => ({ i: 0, k: 0, s: 0, p: [0, 0, 0], t: [0, 0, 1], up: [0, 1, 0], n: [0, 1, 0], r: [-1, 0, 0], d: 0, h: 0, kr: 0, ku: 0, tw: 0, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, roll: 0 });
+const nuevo = () => ({ i: 0, k: 0, s: 0, p: [0, 0, 0], t: [0, 0, 1], up: [0, 1, 0], n: [0, 1, 0], r: [-1, 0, 0], d: 0, h: 0, kr: 0, ku: 0, tw: 0, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, roll: 0, cv: 0, dcv: 0 });
 // punto de la pista entre dos muestras; `o` permite reutilizar siempre el mismo objeto
 function marco(tr, i, k, o) {
   const { pts, N } = tr, a = pts[i], b = pts[i + 1 < N ? i + 1 : tr.abierta ? N - 1 : 0], L = a.len, k2 = k * k, k3 = k2 * k, h0 = 2 * k3 - 3 * k2 + 1, h1 = (k3 - 2 * k2 + k) * L, h2 = 3 * k2 - 2 * k3, h3 = (k3 - k2) * L, j = 1 - k;
@@ -129,7 +134,7 @@ function marco(tr, i, k, o) {
   x = a.up[0] * j + b.up[0] * k; y = a.up[1] * j + b.up[1] * k; z = a.up[2] * j + b.up[2] * k; const e = x * t[0] + y * t[1] + z * t[2]; x -= t[0] * e; y -= t[1] * e; z -= t[2] * e; l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); u[0] = x * l; u[1] = y * l; u[2] = z * l;
   r[0] = t[1] * u[2] - t[2] * u[1]; r[1] = t[2] * u[0] - t[0] * u[2]; r[2] = t[0] * u[1] - t[1] * u[0];
   const n = o.n; n[0] = u[0]; n[1] = u[1]; n[2] = u[2];
-  o.i = i; o.k = k; o.s = a.s + L * k; o.d = o.h = 0; o.kr = a.kr * j + b.kr * k; o.ku = a.ku * j + b.ku * k; o.tw = a.tw * j + b.tw * k; o.gap = a.gap; o.boost = a.boost; o.loop = a.loop; o.rampa = a.rampa; o.malla = a.malla; o.roll = a.roll;
+  o.i = i; o.k = k; o.s = a.s + L * k; o.d = o.h = 0; o.kr = a.kr * j + b.kr * k; o.ku = a.ku * j + b.ku * k; o.tw = a.tw * j + b.tw * k; o.gap = a.gap; o.boost = a.boost; o.loop = a.loop; o.rampa = a.rampa; o.malla = a.malla; o.roll = a.roll; o.cv = a.cv * j + b.cv * k; o.dcv = a.dcv * j + b.dcv * k;
   return o;
 }
 export function sampleAt(tr, s, o = nuevo()) {
@@ -152,6 +157,10 @@ export function locate(tr, P, i0, o = nuevo()) {
   const k = g0 / ((g0 - g1) || 1); marco(tr, i, k >= 0 ? Math.min(k, 1) : 0, o); // muy lejos de la pista puede no haber tramo exacto: vale el último mirado
   const dx = P[0] - o.p[0], dy = P[1] - o.p[1], dz = P[2] - o.p[2], r = o.r, u = o.up, t = o.t;
   o.d = dx * r[0] + dy * r[1] + dz * r[2]; o.h = dx * u[0] + dy * u[1] + dz * u[2];
+  if (o.cv || o.dcv) { // asfalto ahuecado: altura y normal del punto donde está el coche, no las del centro
+    const d = o.d, m = o.cv * d, y0 = m * d / 2, e = -(d * o.tw + o.dcv * d * d / 2 + m * o.tw * y0) / Math.max(.4, 1 - o.kr * d - o.ku * y0), l = 1 / Math.sqrt(1 + m * m + e * e);
+    o.h = (o.h - y0) / Math.sqrt(1 + m * m); for (let i = 0; i < 3; i++) o.n[i] = (u[i] - r[i] * m + t[i] * e) * l; return o;
+  }
   const e = -o.d * o.tw / Math.max(.4, 1 - o.kr * o.d);
   if (Math.abs(e) > 1e-5) { x = u[0] + t[0] * e; y = u[1] + t[1] * e; z = u[2] + t[2] * e; const l = 1 / Math.sqrt(x * x + y * y + z * z); o.n[0] = x * l; o.n[1] = y * l; o.n[2] = z * l; }
   return o;

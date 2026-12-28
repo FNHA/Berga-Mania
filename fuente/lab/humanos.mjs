@@ -30,7 +30,9 @@ export function piloto(tr, plan, { lat = .2, ruido = 1, modo = 'boton', estilo =
 const TR = T.buildTrack(), PL = F.planea(TR, () => 0, .92);
 export function nueva(semilla, op, tr = TR, plan = PL) {
   const r = azar(semilla * 7919 + 13); for (let i = 0; i < 5; i++) r(); const pil = piloto(tr, plan, op, r), c = F.newCar(tr); let golpes = 0, ult = -9, roce = 0;
+  let atras = 0; // quien se queda encajado da marcha atrás un momento
   while (!c.done && c.t < 90) {
+    if (c.parado > .5 && !atras) atras = 1.3; if (atras > 0) { atras = Math.max(0, atras - F.DT); F.step(tr, c, { steer: Math.sign(c.d || 1) * (T.dot(c.f, c.q2.t) > 0 ? 1 : -1), gas: 0, brake: 1 }); continue; }
     const q = c.q2, vt = T.dot(c.v, q.t), psi = c.vel > 2 ? Math.atan2(T.dot(c.v, q.r), vt) : 0;
     F.step(tr, c, pil({ s: c.s, d: c.d, psi, v: c.vel, amax: c.amax, giro: c.giro, dr: c.dr }, c.t)); if (c.hit > 2.5 && c.t - ult > .4) { golpes++; ult = c.t; } if (c.raspa > .5) roce += F.DT;
   }
