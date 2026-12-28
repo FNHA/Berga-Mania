@@ -19,7 +19,7 @@ export const LAYOUT = [
   ['S', 120, { dy: 9, y: 1 }],
   ['C', 62, 120, { peralte: 5 }],
   ['S', 46, { dy: -3 }], ['S', 36, { turbo: 1 }], ['S', 36],
-  ['R', 44, 3], ['G', 46, -3], ['L', 150, -13], ['S', 20],
+  ['R', 40, 1.4], ['G', 26, -2], ['L', 110, -6], ['S', 20],
   ['C', 70, -50, { peralte: 5 }],
   ['S', 40], ['S', 30, { turbo: 1 }],
   ['O', 27, 27],
@@ -40,9 +40,9 @@ function recorre(layout, y0) {
   layout.forEach(([k, a, b, c], idx) => {
     bordes.push(pts.length);
     if ('SRGL'.includes(k)) {
-      const o = (k === 'S' ? b : {}) || {}, dy = k === 'S' ? (o.dy || 0) : b, L = Math.max(3, a), n = Math.max(2, Math.round(L / STEP)), p0 = p, f = fwd(yaw);
+      const o = (k === 'S' ? b : {}) || {}, dy = k === 'S' ? (o.dy || 0) : b, L = Math.max(3, a), R0 = layout[idx - 1], joroba = k === 'G' ? (2 * R0[2] / R0[1] - dy / L) * L / Math.PI : 0, n = Math.max(2, Math.round(L / STEP)), p0 = p, f = fwd(yaw);
       for (let i = 0; i < n; i++) {
-        const t = i / n, h = k === 'R' ? dy * t * t : k === 'L' ? dy * (2 * t - t * t) : k === 'G' ? dy * t + Math.sin(Math.PI * t) * 3 : dy * sm5(t);
+        const t = i / n, h = k === 'R' ? dy * t * t : k === 'L' ? dy * (2 * t - t * t) : k === 'G' ? dy * t + Math.sin(Math.PI * t) * joroba : dy * sm5(t);
         push(add(add(p0, f, L * t), [0, 1, 0], h), { gap: k === 'G' ? 1 : 0, boost: o.turbo || 0, rampa: k === 'R' || k === 'L' ? 1 : 0 });
       }
       p = add(add(p0, f, L), [0, 1, 0], dy);

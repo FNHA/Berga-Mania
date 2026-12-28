@@ -129,6 +129,7 @@ function ayuda() {
   <ul class="lista"><li><b>Derrapar:</b> en las curvas cerradas, gira y da un toque corto de freno <b>sin soltar el gas</b>. El derrape se mantiene solo: si giras más, la curva se cierra, pero pierdes velocidad.</li>
   <li><b>Salir del derrape:</b> da un golpe de volante hacia el otro lado. Si no tocas nada, se va cerrando poco a poco.</li>
   <li><b>Muros:</b> rozarlos cuesta un poco; chocar de frente, mucho.</li>
+  <li><b>Al soltar el volante:</b> el coche sigue recto hacia donde apunta. Nada lo endereza por ti.</li>
   <li><b>En el aire:</b> el coche sigue girando como despegó. Un toque de freno lo deja quieto para caer plano.</li></ul>
   <table class="mandos"><tr><td></td><td>Mando de PS4</td><td>Teclado</td><td>Móvil</td></tr>
   <tr><td>Girar</td><td>Palanca izquierda</td><td>← →</td><td>Barra ◀ ▶ (se puede deslizar)</td></tr>

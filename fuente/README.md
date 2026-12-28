@@ -15,8 +15,10 @@ Juego de coches 3D por turnos con un solo mando: contrarreloj en un circuito cor
 - three.js (MIT).
 
 ## De dónde sale la conducción
-El comportamiento busca el de los juegos arcade de contrarreloj, sobre todo los de coche que derrapa. No hay código ni archivos de ningún juego: solo tablas propias en `src/phys.js` ajustadas a medidas publicadas por aficionados.
-- Aceleración: tiempos 0-100, 0-200, 0-300 y 0-400 km/h medidos en https://forum.maniaplanet.com/viewtopic.php?t=3385 (`node lab/medidas.mjs` los compara).
+El comportamiento busca el de los juegos arcade de contrarreloj, sobre todo los de coche que derrapa. No hay código ni archivos de ningún juego: solo física propia en `src/phys.js`, ajustada a medidas publicadas por aficionados.
+- Aceleración: tiempos 0-100, 0-200, 0-300 y 0-400 km/h de https://forum.maniaplanet.com/viewtopic.php?t=3385 (`node lab/medidas.mjs` los compara).
+- Turbo: 0-1000 km/h en 8,69 s con turbos seguidos (https://www.youtube.com/watch?v=CXagQQD9nls), que da 29 m/s² sobre el motor.
+- Volante: de recto a fondo en 0,05 s, https://www.trackmania.wiki/wiki/Turning_Rate. Al soltarlo se conserva el rumbo (`node tests/rumbo.mjs`).
 - Freno, agarre lateral según la velocidad y gravedad: https://github.com/ToothyDev/TrackManiaMaker (`data/physics/Stadium.json`, medido de repeticiones).
 - Cambios de marcha: https://sessiom.github.io/TrackmaniaSkills/
-- Derrape y vuelo: descripciones de jugadores (se mantiene solo, girar más lo cierra, contravolante para salir, freno en el aire para parar el giro). Sin cifras publicadas: ajustado a ojo con `lab/tm.mjs`.
+- Derrape y vuelo: descripciones de jugadores (sigue con el ángulo que llevaba y se cierra poco a poco, girar más lo cierra, contravolante para salir, freno en el aire para parar el giro). Sin cifras publicadas: ajustado con `lab/tm.mjs`.
