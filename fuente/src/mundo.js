@@ -1,6 +1,6 @@
 // El mundo: cambia de mapa, calcula la sombra una sola vez, dibuja la escena y le pone los efectos de pantalla.
 import * as THREE from 'three';
-import { U, Cielo, SombraCoche, calidadPintura, filtro } from './pintura.js';
+import { U, Cielo, SombraCoche, filtro } from './pintura.js';
 import { TEMAS } from './temas.js';
 import { hazPista } from './pista3d.js';
 import { hazTerreno, hazDecorado } from './decorado.js';
@@ -17,13 +17,14 @@ export class Mundo {
     this.es = new THREE.Scene(); this.es.matrixWorldAutoUpdate = true; this.sol = new THREE.DirectionalLight(0xffffff, 3); this.sol.castShadow = true; this.sol.shadow.autoUpdate = false; this.es.add(this.sol, this.sol.target);
     this.cielo = new Cielo(R, 768); this.es.add(this.cielo.malla); this.somCoche = new SombraCoche(R, silueta);
     this.fmt = this.formato(); this.q = new THREE.Scene(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.tri = new THREE.Mesh(g); this.tri.frustumCulled = false; this.q.add(this.tri); this.qc = new THREE.Camera();
-    this.mini = new THREE.WebGLRenderTarget(4, 4); this.escala = 1; this.nivel = -1; this.w = this.h = 1; this.bl = [];
+    this.escala = 1; this.nivel = -1; this.w = this.h = 1; this.bl = [];
     const t = () => ({ value: null }), p = () => ({ value: new THREE.Vector2() });
     this.mPre = pase(`uniform sampler2D t;uniform vec2 px,k;varying vec2 v;vec3 s(vec2 o){return min(texture2D(t,min(v*k+o*px,k-px)).rgb,vec3(24.));}
       void main(){vec3 a=s(vec2(-1.,-1.)),b=s(vec2(1.,-1.)),c=s(vec2(-1.,1.)),d=s(vec2(1.,1.));vec4 w=1./(1.+vec4(max(a.r,max(a.g,a.b)),max(b.r,max(b.g,b.b)),max(c.r,max(c.g,c.b)),max(d.r,max(d.g,d.b))));vec3 e=(a*w.x+b*w.y+c*w.z+d*w.w)/(w.x+w.y+w.z+w.w);float m=max(e.r,max(e.g,e.b)),sa=1.-min(e.r,min(e.g,e.b))/max(m,.001);gl_FragColor=vec4(e*smoothstep(.95,2.1,m)*mix(.16,1.,smoothstep(.12,.6,sa))+e*smoothstep(5.,9.,m)*.6,1.);}`, { t: t(), px: p(), k: p() });
     this.mBaja = pase('uniform sampler2D t;uniform vec2 px;varying vec2 v;void main(){vec3 c=texture2D(t,v).rgb*4.;c+=texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(c*.125,1.);}', { t: t(), px: p() });
     this.mSube = pase('uniform sampler2D t;uniform vec2 px;uniform float f;varying vec2 v;void main(){vec3 c=texture2D(t,v+vec2(-px.x*2.,0.)).rgb+texture2D(t,v+vec2(px.x*2.,0.)).rgb+texture2D(t,v+vec2(0.,px.y*2.)).rgb+texture2D(t,v-vec2(0.,px.y*2.)).rgb+(texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb)*2.;gl_FragColor=vec4(c*.08333*f,1.);}', { t: t(), px: p(), f: { value: 1 } }, { blending: THREE.AdditiveBlending, transparent: true });
-    this.mFin = pase(`uniform sampler2D t,b;uniform vec2 px,k,ct;uniform float vel,turbo,tm,expo,brillo,nit,asp,velo,golpe;varying vec2 v;
+    // un acabado por calidad, listos desde el principio: cambiar de calidad en plena vuelta no compila nada
+    this.fin = { t: t(), b: t(), px: p(), k: p(), ct: { value: new THREE.Vector2(.5, .47) }, vel: { value: 0 }, turbo: { value: 0 }, tm: { value: 0 }, expo: { value: 1 }, brillo: { value: .55 }, nit: { value: 0 }, asp: { value: 1 }, velo: { value: 0 }, golpe: { value: 0 } }; this.mFins = NIVELES.map(c => pase(`uniform sampler2D t,b;uniform vec2 px,k,ct;uniform float vel,turbo,tm,expo,brillo,nit,asp,velo,golpe;varying vec2 v;
       float h(float n){return fract(sin(n*91.3458)*47453.5453);}float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       vec3 s(vec2 u){return texture2D(t,clamp(u,vec2(0.),vec2(1.)-px/k)*k).rgb;}
       void main(){vec2 d=v-ct;float r=length(d*vec2(asp,1.));vec3 c;float ru=h2(gl_FragCoord.xy+fract(tm)*61.);
@@ -38,13 +39,15 @@ export class Mundo {
       if(turbo>.01){float an=atan(d.y,d.x*asp)*32.,id=floor(an),l=step(.84,h(id+floor(tm*20.)))*(1.-smoothstep(.0,.5,abs(fract(an)-.5)))*smoothstep(.42,1.,r);c+=vec3(.75,.88,1.)*l*turbo*.6;}
       c*=1.-.30*smoothstep(.55,1.25,r);c*=expo;float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.14),0.);
       c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(.41667))-.055,step(.0031308,c));
-      c=mix(c,vec3(1.),golpe);c*=1.-velo;gl_FragColor=vec4(c+(ru-.5)/255.,1.);}`, { t: t(), b: t(), px: p(), k: p(), ct: { value: new THREE.Vector2(.5, .47) }, vel: { value: 0 }, turbo: { value: 0 }, tm: { value: 0 }, expo: { value: 1 }, brillo: { value: .55 }, nit: { value: 0 }, asp: { value: 1 }, velo: { value: 0 }, golpe: { value: 0 } }, { defines: { TAPS: 6 } });
+      c=mix(c,vec3(1.),golpe);c*=1.-velo;gl_FragColor=vec4(c+(ru-.5)/255.,1.);}`, this.fin, { defines: { TAPS: c.taps, ...(c.brillo ? { BRILLO: 1 } : {}) } }));
     this.reloj = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.pend = []; this.gpu = 0;
   }
   // formato de color con mucho rango y pocos bytes; si el equipo no puede, el de siempre
   formato() { const R = this.r, gl = this.gl; for (const o of [{ format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type }, { format: THREE.RGBAFormat, type: THREE.HalfFloatType }]) { try { while (gl.getError()); const t = new THREE.WebGLRenderTarget(8, 8, { ...o, samples: 4, depthBuffer: true }); R.setRenderTarget(t); const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE && !gl.getError(); R.setRenderTarget(null); t.dispose(); if (ok) return o; } catch { R.setRenderTarget(null); } } return {}; }
 
-  calidad(n) { if (n === this.nivel) return; this.nivel = n; const c = NIVELES[n]; calidadPintura(n > 1 ? 1 : 0); filtro(c.af); this.mFin.defines = { TAPS: c.taps, ...(c.brillo ? { BRILLO: 1 } : {}) }; this.mFin.needsUpdate = true; const s = this.sol.shadow; if (s.mapSize.x !== c.som) { s.mapSize.set(c.som, c.som); s.map?.dispose(); s.map = null; this.sombra(); } this.tam(); }
+  /** Cambia la calidad. Con `corriendo` solo toca lo que es inmediato; la sombra del escenario espera a que no se esté conduciendo. */
+  calidad(n, corriendo) { if (n !== this.nivel) { this.nivel = n; const c = NIVELES[n]; U.uTaps.value = n > 1 ? 1 : 0; filtro(c.af, this.r); this.mFin = this.mFins[n]; this.tam(); } if (!corriendo) this.alDia(); }
+  alDia() { const c = NIVELES[this.nivel], s = this.sol.shadow; if (s.mapSize.x === c.som) return; s.mapSize.set(c.som, c.som); s.map?.dispose(); s.map = null; this.sombra(); }
   tam() {
     const w0 = innerWidth, h0 = innerHeight, c = NIVELES[Math.max(0, this.nivel)]; let d = Math.min(devicePixelRatio || 1, c.dpr); d = Math.min(d, Math.sqrt([1.6e6, 2.4e6, 3.8e6, 8.4e6][Math.max(0, this.nivel)] / (w0 * h0))); const w = Math.max(2, Math.round(w0 * d)), h = Math.max(2, Math.round(h0 * d));
     this.r.setPixelRatio(1); this.r.setSize(w, h, false); const st = this.r.domElement.style; st.width = w0 + 'px'; st.height = h0 + 'px'; this.w = w; this.h = h; this.rt?.dispose(); for (const b of this.bl) b.dispose(); const o = { ...this.fmt, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false };
@@ -59,7 +62,7 @@ export class Mundo {
     const deco = hazDecorado(tr, T, tema, semilla, terr); if (!await sigue()) { pista.suelta(); deco.suelta(); terr.malla.geometry.dispose(); terr.malla.material.dispose(); return false; }
     this.quita(); this.mapa = { tr, T, tema, terr, pista, deco }; this.es.add(pista.grupo, deco.grupo, terr.malla);
     for (const g of [pista.grupo, deco.grupo]) g.traverse(o => { o.matrixAutoUpdate = false; }); terr.malla.matrixAutoUpdate = false;
-    if (this.tema !== tema) { this.tema = tema; const c = (u, a) => u.value.setRGB(...a); U.uSol.value.set(...T.sol).normalize(); c(U.uLuz, T.luz); c(U.uAlto, T.alto); c(U.uBajo, T.bajo); c(U.uNiebla, T.niebla); c(U.uNieblaSol, T.nieblaSol); c(U.uCenit, T.cenit); c(U.uHoriz, T.horiz); U.uNieblaK.value = T.nieblaK; this.mFin.uniforms.expo.value = T.expo; U.uFaro.value = T.faros ? 3.2 : 0;
+    if (this.tema !== tema) { this.tema = tema; const c = (u, a) => u.value.setRGB(...a); U.uSol.value.set(...T.sol).normalize(); c(U.uLuz, T.luz); c(U.uAlto, T.alto); c(U.uBajo, T.bajo); c(U.uNiebla, T.niebla); c(U.uNieblaSol, T.nieblaSol); c(U.uCenit, T.cenit); c(U.uHoriz, T.horiz); U.uNieblaK.value = T.nieblaK; this.fin.expo.value = T.expo; U.uFaro.value = T.faros ? 3.2 : 0;
       this.cielo.pon(T); U.uCieloK.value = T.faros ? 1.8 : 1; U.uPiso.value.set(T.asfalto).multiplyScalar(T.faros ? .55 : 1.35); }
     this.encaja(tr); this.sombra(); return true;
   }
@@ -70,8 +73,8 @@ export class Mundo {
     const m = 34, c = r.clone().multiplyScalar((a[0] + a[1]) / 2).addScaledVector(u, (a[2] + a[3]) / 2).addScaledVector(s, a[5]), k = this.sol.shadow.camera, w = (a[1] - a[0]) / 2 + m, h = (a[3] - a[2]) / 2 + m; k.left = -w; k.right = w; k.top = h; k.bottom = -h; k.near = 1; k.far = 260 + a[5] - a[4] + 160; this.sol.position.copy(c).addScaledVector(s, 260); this.sol.target.position.copy(c); k.updateProjectionMatrix(); this.sol.updateMatrixWorld(); this.sol.target.updateMatrixWorld();
   }
   sombra() { this.pideSombra = 1; }
-  pintaSombra(cam) { // un dibujo mínimo que solo sirve para calcular la sombra y dejar todo cargado en la tarjeta
-    this.pideSombra = 0; if (!this.mapa) return; const R = this.r, k = U.uSombraK.value, o = U.uObra.value; U.uSombraK.value = 0; U.uObra.value = 1e9; this.sol.shadow.needsUpdate = true; R.shadowMap.needsUpdate = true; R.setRenderTarget(this.mini); R.render(this.es, cam); R.setRenderTarget(null); const s = this.sol.shadow; U.uSombra.value = s.map.depthTexture; U.uMSombra.value = s.matrix; U.uTexel.value = 1 / s.mapSize.x; U.uSombraK.value = k; U.uObra.value = o;
+  pintaSombra(cam) { // un dibujo de cuatro puntos con todo a la vista: calcula la sombra y deja cada cosa cargada en la tarjeta, para que luego nada dé un tirón
+    this.pideSombra = 0; if (!this.mapa) return; const R = this.r, k = U.uSombraK.value, o = U.uObra.value, ocultos = []; U.uSombraK.value = 0; U.uObra.value = 1e9; this.sol.shadow.needsUpdate = true; R.shadowMap.needsUpdate = true; this.es.traverse(x => { if (!x.visible) { ocultos.push(x); x.visible = true; } }); const rt = this.rt; rt.viewport.set(0, 0, 4, 4); rt.scissor.set(0, 0, 4, 4); rt.scissorTest = true; R.setRenderTarget(rt); R.render(this.es, cam); if (!this.probados) { this.probados = 1; for (const m of this.mFins) this.pasa(m, null); } R.setRenderTarget(null); for (const x of ocultos) x.visible = false; const s = this.sol.shadow; U.uSombra.value = s.map.depthTexture; U.uMSombra.value = s.matrix; U.uTexel.value = 1 / s.mapSize.x; U.uSombraK.value = k; U.uObra.value = o;
   }
   /** Compila los sombreadores antes de que hagan falta, con el mismo destino con el que se van a usar. */
   async calienta(cam) { const R = this.r; try { R.setRenderTarget(this.rt); const p = R.compileAsync(this.es, cam); R.setRenderTarget(null); await Promise.race([p, new Promise(r => setTimeout(r, 3000))]); } catch { R.setRenderTarget(null); } }
@@ -83,7 +86,7 @@ export class Mundo {
     let q = null; if (this.reloj && !this.mide) { this.recoge(); if (this.pend.length < 4) { q = gl.createQuery(); gl.beginQuery(this.reloj.TIME_ELAPSED_EXT, q); } }
     if (o.coche) this.somCoche.pinta(o.coche.position, o.coche.quaternion);
     const w = Math.max(2, Math.round(this.w * this.escala)), h = Math.max(2, Math.round(this.h * this.escala)), rt = this.rt; rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h); rt.scissorTest = true; R.setRenderTarget(rt); R.render(this.es, cam);
-    const u = this.mFin.uniforms, B = this.bl; u.k.value.set(w / this.w, h / this.h); u.px.value.set(1 / this.w, 1 / this.h);
+    const u = this.fin, B = this.bl; u.k.value.set(w / this.w, h / this.h); u.px.value.set(1 / this.w, 1 / this.h);
     if (B.length) {
       const p = this.mPre.uniforms; p.t.value = rt.texture; p.k.value.copy(u.k.value); p.px.value.copy(u.px.value); this.pasa(this.mPre, B[0]); const b = this.mBaja.uniforms, s = this.mSube.uniforms;
       for (let i = 1; i < B.length; i++) { b.t.value = B[i - 1].texture; b.px.value.set(.5 / B[i].width, .5 / B[i].height); this.pasa(this.mBaja, B[i]); }
@@ -92,5 +95,5 @@ export class Mundo {
     u.t.value = rt.texture; u.vel.value = o.vel || 0; u.turbo.value = o.turbo || 0; u.velo.value = o.velo || 0; u.golpe.value = o.golpe || 0; u.tm.value = o.t % 100; u.asp.value = Math.min(1.8, this.aspecto); u.nit.value = this.escala < .97 ? .16 : .09; this.pasa(this.mFin, null);
     if (q) { gl.endQuery(this.reloj.TIME_ELAPSED_EXT); this.pend.push(q); }
   }
-  recoge() { const gl = this.gl; while (this.pend.length) { const q = this.pend[0]; if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) break; if (!gl.getParameter(this.reloj.GPU_DISJOINT_EXT)) { const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; if (ms > 0 && ms < 400) this.gpu = this.gpu ? this.gpu + (ms - this.gpu) * .15 : ms; } gl.deleteQuery(q); this.pend.shift(); } }
+  recoge() { const gl = this.gl; while (this.pend.length) { const q = this.pend[0]; if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) break; if (!gl.getParameter(this.reloj.GPU_DISJOINT_EXT)) { const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; if (ms > 0 && ms < 400) this.gpu = this.gpu ? this.gpu + (Math.min(ms, this.gpu * 1.6 + 1.5) - this.gpu) * .15 : Math.min(ms, 30); /* un pico suelto no cuenta */ } gl.deleteQuery(q); this.pend.shift(); } }
 }

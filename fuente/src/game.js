@@ -30,7 +30,7 @@ const firma = l => 'ca.record.' + (() => { let h = 7; for (const c of JSON.strin
 const M = new Mundo($('#c'), siluetaGeo()), cam = new Camara(), ritmo = new Ritmo(), car = makeCar(), rival = fantasma(), fx = makeFx(M.es); M.es.add(car.root, rival.root); rival.root.visible = false;
 const NIVEL = { ultra: 3, alta: 2, media: 1, baja: 0 };
 const gpuNombre = (() => { try { const e = M.gl.getExtension('WEBGL_debug_renderer_info'); return String(M.gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : M.gl.RENDERER)); } catch { return ''; } })();
-const nivelDe = () => /swiftshader|llvmpipe|basic render/i.test(gpuNombre) ? 0 : tactil ? (/Adreno.* [3-5]\d\d|Mali-[T4]|Mali-G[35]|PowerVR/i.test(gpuNombre) ? 1 : 2) : /RTX|GTX|Radeon RX|Radeon Pro|Apple M|Arc/i.test(gpuNombre) ? 3 : 2;
+const nivelDe = () => /swiftshader|llvmpipe|basic render/i.test(gpuNombre) ? 0 : tactil ? (/Adreno.* [3-5]\d\d|Mali-[T4]|Mali-G[35]|PowerVR/i.test(gpuNombre) ? 1 : 2) : /RTX|GTX|Radeon RX|Radeon Pro|Apple M|Intel.*Arc/i.test(gpuNombre) ? 3 : /Intel.*(U?HD) Graphics/i.test(gpuNombre) ? 1 : 2;
 function ponCalidad() { const n = cfg.quality === 'auto' ? load('ca.cal', nivelDe()) : NIVEL[cfg.quality] ?? 2; M.escala = 1; ritmo.techo = 1; M.calidad(n); ajusta(); }
 function ajusta() { M.tam(); cam.aspecto(innerWidth / innerHeight); }
 addEventListener('resize', () => { ajusta(); pintaCuadro(0, 1); });
@@ -148,7 +148,7 @@ const viste = () => car.viste(pinta(quien().num), quien().num);
 /** Decide quién conduce. Si repite el mismo, sale sin más preguntas. */
 function turno() { const a = P.m.cur, i = T.siguiente(P); fin = null; if (i < 0) return finMapa(); guardaPartida(); if (i === a && P.m.j[i].salidas) { coloca(); viste(); return sal(1.2); } listo(); }
 function listo() {
-  state = 'ready'; coloca(); viste(); hud(false); quita(); const p = quien(), j = jug(), o = objetivo(), solo = P.jug.length === 1; $('#quien').style.setProperty('--jug', claro(p.num));
+  state = 'ready'; obraVer(false); U.uObra.value = 1e9; U.uSombraK.value = 1; coloca(); viste(); hud(false); quita(); const p = quien(), j = jug(), o = objetivo(), solo = P.jug.length === 1; $('#quien').style.setProperty('--jug', claro(p.num));
   panel(`<p class="sub">${solo ? 'Al volante' : 'Pasa el mando a'}</p><h2 style="color:${claro(p.num)}">${esc(p.nombre)}</h2><p>⛽ ${j.salidas ? 'Te quedan' : 'Tienes'} <b>${Math.ceil(j.fuel)} s</b> de gasolina</p><p>A batir: <b>${fmt(o.t)}</b> de ${esc(o.nombre)}</p>${P.n === 1 && !j.salidas ? `<p class="mini">${ent.visto ? (esXbox() ? 'RT acelera · LT frena · B reinicia la vuelta' : 'R2 acelera · L2 frena · ○ reinicia la vuelta') : tactil ? 'El gas va solo · FRENO frena · ↺ reinicia la vuelta' : '↑ acelera · ↓ frena · R reinicia la vuelta'}</p>` : ''}${bot('go', (ent.visto ? (esXbox() ? 'A ' : '✕ ') : '') + 'SALIR', 1)}`, 'lado');
 }
 function sal(t = 2.4) { A.unlock(); T.sale(P); state = 'count'; countT = t; paused = false; panel(''); hud(true); quita(); fuelT = 9; marcadorTurno(); if (t > 2) { bum($('#count'), '3'); A.beep(440, .16); } }
@@ -271,18 +271,18 @@ function sonido() {
 }
 const AM = {}; let last = 0, acc = 0, stop = false, bajo = 0, DG = /[?&]diag/.test(location.search), dg = 0;
 function cuadro(t) {
-  requestAnimationFrame(cuadro); cuadros++; if (stop) { last = t; return; } const real = last ? (t - last) / 1000 : 1 / 60; last = t;
+  requestAnimationFrame(cuadro); cuadros++; const cpu0 = performance.now(); if (stop) { last = t; return; } const real = last ? (t - last) / 1000 : 1 / 60; last = t;
   const l = lee(Math.min(.1, real)); inp.steer = ent.steer; inp.gas = ent.gas; inp.brake = ent.brake; inp.digital = ent.digital; for (let i = 0; i < l.length; i++) suceso(l[i]); if (probando) pintaPrueba(Math.min(.1, real)); if (!tr) return;
-  const dt = ritmo.suaviza(real); if (cfg.quality === 'auto' && !document.hidden && real < .25) { const d = ritmo.vigila(real, M, state !== 'run'); if (d === 2) { M.calidad(nivelDe()); save('ca.cal', M.nivel); } else if (d && M.nivel + d >= 0 && M.nivel + d <= 3 && (d < 0 || !subio)) { if (d > 0) subio = true; M.escala = 1; M.calidad(M.nivel + d); save('ca.cal', M.nivel); } }
+  const dt = ritmo.suaviza(real); if (cfg.quality === 'auto' && !document.hidden && real < .25) { const d = ritmo.vigila(real, M, state !== 'run'); const co = /run|count/.test(state); if (d === 2) { M.calidad(nivelDe(), co); save('ca.cal', M.nivel); } else if (d && M.nivel + d >= 0 && M.nivel + d <= 3 && (d < 0 || !subio)) { if (d > 0) subio = true; M.escala = 1; M.calidad(M.nivel + d, co); save('ca.cal', M.nivel); } if (!co) M.alDia(); }
   avanza(dt); if (state === 'run' && !paused) { const f = jug().fuel; if (f < 10 && (bajo -= dt) <= 0) { A.beep(990, .08, 'square', .10); bajo = Math.max(.25, f / 10); } } sonido(); marcador(); pintaCuadro(paused ? 0 : dt, paused ? 1 : acc / F.DT);
-  if (DG && (dg += real) > .5) { dg = 0; $('#diag').textContent = `${ritmo.fps.toFixed(0)} fps · refresco ${(1 / ritmo.T).toFixed(0)} Hz · gráfica ${M.gpu ? M.gpu.toFixed(1) + ' ms' : 'sin medir'}\ncalidad ${M.nivel} · nitidez ${M.escala.toFixed(2)} · ${M.w}×${M.h}\n${M.r.info.render.calls} dibujos · ${(M.r.info.render.triangles / 1000).toFixed(0)}k triángulos\n${gpuNombre.slice(0, 70)}`; }
+  cpu = performance.now() - cpu0; if (DG && (dg += real) > .5) { dg = 0; $('#diag').textContent = `${ritmo.fps.toFixed(0)} fps · refresco ${(1 / ritmo.T).toFixed(0)} Hz · gráfica ${M.gpu ? M.gpu.toFixed(1) + ' ms' : 'sin medir'} · procesador ${cpu.toFixed(1)} ms\ncalidad ${M.nivel} · nitidez ${M.escala.toFixed(2)} · ${M.w}×${M.h}\n${M.r.info.render.calls} dibujos · ${(M.r.info.render.triangles / 1000).toFixed(0)}k triángulos\n${gpuNombre.slice(0, 70)}`; }
 }
-let subio = false, cuadros = 0;
+let subio = false, cuadros = 0, cpu = 0;
 async function arranca() { ponCalidad(); const m = await fijo(cfg.modo === 'fijos' ? cfg.circ : Math.floor(Math.random() * CIRCUITOS.length)); await monta(m); veloA = 0; menu(); requestAnimationFrame(cuadro); }
 
 // ganchos de prueba
 window.__ca = {
-  get state() { return state; }, get P() { return P; }, get car() { return C; }, get tr() { return tr; }, get mapa() { return mapa; }, get record() { return record; }, get nivel() { return M.nivel; }, get obra() { return obra; }, get fin() { return fin; }, get reinicios() { return salidas; }, get cuadros() { return cuadros; }, get paused() { return paused; }, action, suceso, cfg, inp, ent, scene: M.es, cam, renderer: M.r, M, U, A, ritmo, menu,
+  get state() { return state; }, get P() { return P; }, get car() { return C; }, get tr() { return tr; }, get mapa() { return mapa; }, get record() { return record; }, get nivel() { return M.nivel; }, get obra() { return obra; }, get fin() { return fin; }, get reinicios() { return salidas; }, get cuadros() { return cuadros; }, get cpu() { return cpu; }, get paused() { return paused; }, action, suceso, cfg, inp, ent, scene: M.es, cam, renderer: M.r, M, U, A, ritmo, menu,
   stop(v = true) { stop = v; }, auto(v) { auto = v; }, quality(q) { cfg.quality = q; ponCalidad(); }, manda(o) { Object.assign(inp, o); }, prisa(v = true) { prisa = v; },
   async mapaFijo(i) { flujo++; const m = await fijo(i); await monta(m); if (state === 'menu') demo(); return m.nombre; }, async azar(tema, s) { await construye(tema, s); return mapa.nombre; },
   dibuja: () => pintaCuadro(1 / 60, 1), run(sec, dib = true) { const n = Math.max(1, Math.round(sec * 60)); for (let i = 0; i < n; i++) { A.reg.t += 1 / 60; avanza(1 / 60); sonido(); if (n - i < 150) { const r = M.dibuja; M.dibuja = () => { }; pintaCuadro(1 / 60, 1); M.dibuja = r; } } marcador(1); if (dib) pintaCuadro(1 / 60, 1); },

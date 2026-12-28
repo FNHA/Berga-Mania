@@ -2,7 +2,7 @@
 // Refleja el cielo del mapa y el asfalto. En carrera usa la versión con menos triángulos; en el escaparate, la completa.
 import * as THREE from 'three';
 import { HC, RUEDA, Z0 } from './medidas.js';
-import { U, CAL } from './pintura.js';
+import { U } from './pintura.js';
 const EJES = [[.975, 1.486, .30], [-.975, 1.486, .30], [.955, -1.314, .37], [-.955, -1.314, .37]];
 // color, [metal, aspereza, barniz, aspereza del barniz] de cada material, en el orden de herramientas/coche-lod.mjs
 const MAT = [[0xe0102a, .45, .32, 1, .03], [0x0b0c0f, .3, .4, .9, .12], [0x15171c, .4, .42, .9, .1], [0x08090b, .2, .72, 0, 1], [0x04060a, 0, .05, 1, .0], [0xffffff, .05, .35, 1, .06], [0xb59a86, 1, .30, 0, 1], [0x0a0b0e, .2, .35, 1, .08], [0x9aa1ad, 1, .27, 0, 1], [0xf3f5fa, 1, .18, 0, 1], [0x8b8f96, 1, .45, 0, 1], [0xffc400, .1, .35, 1, .1], [0x15161a, 0, .82, 0, 1], [0, 0, 1, 0, 1], [0, 0, 1, 0, 1], [0, 0, 1, 0, 1], [0, 0, 1, 0, 1], [0, 0, 1, 0, 1]];
@@ -52,9 +52,7 @@ void main(){
  vec3 L=uLuz*nl*s*mix(1.,vA,.35),H=normalize(V+uSol),R=reflect(-V,N),f0=mix(vec3(.04),c,m.x),df=c*(1.-m.x);float nh=max(dot(N,H),0.),vh=max(dot(V,H),0.);
  vec4 r=m.y*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a4=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;vec2 ab=vec2(-1.04,1.04)*a4+r.zw;float a=m.y*m.y,lo=max(0.,log2(1000.*a));
  vec3 col=df*(cie(N,8.3)*vA+L)+cie(R,lo)*(f0*ab.x+ab.y)*mix(vA,1.,.12)+L*ggx(nh,max(a,.02))*(f0+(1.-f0)*pow(1.-vh,5.))*.25/mix(1.,nv*.5+.5,m.y);
- #if CALIDAD>=0
  if(m.z>0.){float f=(.04+.96*pow(1.-nv,5.))*m.z,g=smoothstep(.05,.75,vA);col=col*(1.-f)+cie(R,max(0.,log2(1.+1000.*m.w*m.w)))*f*g+L*min(ggx(nh,.02),60.)*(.04+.96*pow(1.-vh,5.))*.25*m.z;}
- #endif
  col+=uEmi[vI];gl_FragColor=vec4(col,al);}`;
 
 function lienzo(w, h, f) { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }
@@ -67,7 +65,7 @@ let G; function mallas() { // de los datos empaquetados a geometrías: completa 
 export function makeCar() {
   const g = mallas(), root = new THREE.Group(), body = new THREE.Group(); body.position.set(0, -HC, Z0); root.add(body);
   const uAc = { value: new THREE.Color(1, 1, 1) }, uCol = { value: MAT.map(m => new THREE.Color(m[0])) }, uMat = { value: MAT.map(m => new THREE.Vector4(m[1], m[2], m[3], m[4])) }, uEmi = { value: MAT.map(() => new THREE.Color(0, 0, 0)) }, E = uEmi.value;
-  const mat = (def = {}, o = {}, uni = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uAc, uCol, uMat, uEmi, ...uni }, defines: { ESC: g.e.toFixed(4), CALIDAD: CAL.n, ...def }, ...o }); return m; };
+  const mat = (def = {}, o = {}, uni = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uAc, uCol, uMat, uEmi, ...uni }, defines: { ESC: g.e.toFixed(4), ...def }, ...o }); return m; };
   const pon = (geo, m, orden = -1, padre = body) => { const x = new THREE.Mesh(geo[1], m); x.renderOrder = orden; x.frustumCulled = false; x.geos = geo; padre.add(x); return x; };
   const cuerpo = pon(g.cuerpo, [mat(), mat({}, { side: THREE.DoubleSide })]), uR = { value: lienzo(1024, 152, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'italic 900 132px Titulos,"Arial Black",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CARRERITAS', w / 2, h / 2 + 8, w - 20); }) }, uD = { value: null }, T = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 };
   const rot = pon(g.rotulo, mat({ DIBUJO: 1 }, T, { uMap: uR }), 1), dor = pon(g.dorsal, mat({ DIBUJO: 1 }, T, { uMap: uD }), 1);

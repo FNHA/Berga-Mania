@@ -1,0 +1,24 @@
+name: fluidez
+# Mide los cuadros por segundo con una tarjeta gráfica de verdad (Mac de GitHub), la versión de antes y la nueva.
+on:
+  workflow_dispatch: {}
+  push: {branches: [nueva], paths: ['.github/workflows/fluidez.yml', 'fuente/tests/fluidez.mjs']}
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    env: {CANAL: chrome}
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: nueva}
+      - uses: actions/checkout@v4
+        with: {path: antes, ref: 5bf9a9b82b903fff8fdb56deb84921cbf5ff25c0}
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: system_profiler SPDisplaysDataType | head -20; ls /Applications | grep -i chrome; cd nueva/fuente/tests && npm i --no-save playwright
+      - run: |
+          (cd antes && python3 -m http.server 8191 >/dev/null 2>&1 &) ; (cd nueva && python3 -m http.server 8192 >/dev/null 2>&1 &) ; sleep 2; cd nueva/fuente/tests
+          URL=http://127.0.0.1:8192/ node fluidez.mjs "NUEVA" || true
+          CALIDAD=alta URL=http://127.0.0.1:8192/ TEMAS=valle,costa node fluidez.mjs "NUEVA, calidad fija alta" || true
+          LIBRE=1 CALIDAD=ultra TEMAS=desierto,noche URL=http://127.0.0.1:8192/ node fluidez.mjs "NUEVA, ultra, sin límite" || true
+          URL=http://127.0.0.1:8191/ node fluidez.mjs "ANTES" || true

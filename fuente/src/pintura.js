@@ -6,7 +6,7 @@ const C = () => ({ value: new THREE.Color() });
 export const U = {
   uSol: { value: new THREE.Vector3(0, 1, 0) }, uLuz: C(), uAlto: C(), uBajo: C(), uNiebla: C(), uNieblaSol: C(), uNieblaK: { value: .001 }, uCenit: C(), uHoriz: C(),
   uSombra: { value: null }, uMSombra: { value: new THREE.Matrix4() }, uTexel: { value: 1 / 2048 }, uSombraK: { value: 0 },
-  uCoche: { value: null }, uMCoche: { value: new THREE.Matrix4() }, uCocheN: { value: 0 }, uMSuelo: { value: new THREE.Matrix4() }, uObra: { value: 1e9 }, uT: { value: 0 }, uFaro: { value: 0 }, uCielo: { value: null }, uCieloK: { value: 1 }, uPiso: C(), uNorte: { value: new THREE.Vector3(0, 1, 0) },
+  uCoche: { value: null }, uMCoche: { value: new THREE.Matrix4() }, uCocheN: { value: 0 }, uMSuelo: { value: new THREE.Matrix4() }, uObra: { value: 1e9 }, uT: { value: 0 }, uFaro: { value: 0 }, uCielo: { value: null }, uCieloK: { value: 1 }, uPiso: C(), uTaps: { value: 1 }, uNorte: { value: new THREE.Vector3(0, 1, 0) },
 };
 export const RUIDO = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -71,7 +71,7 @@ export function materia(o = {}) {
     }`,
     fragmentShader: `
     precision highp sampler2DShadow;
-    uniform vec3 uColor,uSol,uLuz,uAlto,uBajo,uNiebla,uNieblaSol,uCenit,uHoriz;uniform float uNieblaK,uTexel,uSombraK,uT;uniform highp float uObra;uniform sampler2DShadow uSombra;
+    uniform vec3 uColor,uSol,uLuz,uAlto,uBajo,uNiebla,uNieblaSol,uCenit,uHoriz;uniform float uNieblaK,uTexel,uSombraK,uT,uTaps;uniform highp float uObra;uniform sampler2DShadow uSombra;
     #ifdef MAPA
     uniform sampler2D uMap;
     #endif
@@ -93,12 +93,8 @@ export function materia(o = {}) {
       #else
       if(uSombraK<=0.||vS.x<0.||vS.x>1.||vS.y<0.||vS.y>1.||vS.z>1.)return 1.;
       float z=vS.z-.0004;
-      #if CALIDAD>0
-      float a=h21(gl_FragCoord.xy)*6.283;vec2 r=vec2(cos(a),sin(a))*uTexel*1.15,q=vec2(-r.y,r.x);
-      float s=(texture(uSombra,vec3(vS.xy+r,z))+texture(uSombra,vec3(vS.xy-r,z))+texture(uSombra,vec3(vS.xy+q,z))+texture(uSombra,vec3(vS.xy-q,z)))*.25;
-      #else
-      float s=texture(uSombra,vec3(vS.xy,z));
-      #endif
+      float s;if(uTaps>.5){float a=h21(gl_FragCoord.xy)*6.283;vec2 r=vec2(cos(a),sin(a))*uTexel*1.15,q=vec2(-r.y,r.x);
+      s=(texture(uSombra,vec3(vS.xy+r,z))+texture(uSombra,vec3(vS.xy-r,z))+texture(uSombra,vec3(vS.xy+q,z))+texture(uSombra,vec3(vS.xy-q,z)))*.25;}else s=texture(uSombra,vec3(vS.xy,z));
       return mix(1.,s,uSombraK);
       #endif
     }
@@ -171,12 +167,14 @@ export function materia(o = {}) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
-  m.defines.CALIDAD = CAL.n; CAL.lista.add(m); m.addEventListener?.('dispose', () => CAL.lista.delete(m));
   return m;
 }
-export const CAL = { n: 1, aniso: 8, lista: new Set(), tex: new Set() };
-export function filtro(a) { if (CAL.aniso === a) return; CAL.aniso = a; for (const t of CAL.tex) { t.anisotropy = Math.min(a, t.userData.tope); t.needsUpdate = true; } }
-export function calidadPintura(n) { if (CAL.n === n) return; CAL.n = n; for (const m of CAL.lista) { m.defines.CALIDAD = n; m.needsUpdate = true; } }
+// calidad de lo que se ve de lado: se cambia en la propia tarjeta, sin volver a subir los dibujos ni compilar nada
+export const CAL = { aniso: 8, tex: new Set() };
+export function filtro(a, renderer) {
+  if (CAL.aniso === a) return; CAL.aniso = a; const gl = renderer.getContext(), x = gl.getExtension('EXT_texture_filter_anisotropic'), mx = x ? gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
+  for (const t of CAL.tex) { t.anisotropy = Math.min(a, t.userData.tope); const h = renderer.properties.get(t).__webglTexture; if (h && x) { renderer.state.bindTexture(gl.TEXTURE_2D, h); gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(mx, t.anisotropy)); } } renderer.state.unbindTexture();
+}
 
 export function lienzo(w, h, f, { srgb = true, rep = true, aniso = 8 } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d', { willReadFrequently: false }), w, h); const t = new THREE.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.userData.tope = aniso; t.anisotropy = Math.min(aniso, CAL.aniso); if (aniso > 1) { CAL.tex.add(t); t.addEventListener('dispose', () => CAL.tex.delete(t)); } return t;
