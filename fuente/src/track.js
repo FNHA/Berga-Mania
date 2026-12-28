@@ -10,7 +10,7 @@ export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
-// S recta [largo,{dy,turbo,x,y,salida,meta,baches,alto}] · C curva [radio, grados (+ derecha), {peralte, dy, turbo}] · R rampa · G hueco · L aterrizaje · O looping
+// S recta [largo,{dy,turbo,x,y,salida,meta,baches,alto}] · C curva [radio, grados (+ derecha), {peralte, dy, turbo}] · R rampa · G hueco · L aterrizaje · O looping · T tirabuzón [largo, vueltas (+ derecha), radio]
 export const LAYOUT = [
   ['S', 64], ['S', 36, { turbo: 1 }], ['S', 40],
   ['C', 100, 45, { peralte: 6 }], ['C', 100, -45, { peralte: 6 }],
@@ -36,7 +36,7 @@ export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
   const pts = [], bordes = [];
   let p = p0, yaw = yaw0, pz = 0;
   const fwd = y => [Math.sin(y), 0, Math.cos(y)], der = y => [-Math.cos(y), 0, Math.sin(y)];
-  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, pz, ...o });
+  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, roll: 0, pz, ...o });
   layout.forEach(([k, a, b, c], idx) => {
     bordes.push(pts.length); pz = idx;
     if (k === 'S' || k === 'R' || k === 'G' || k === 'L') {
@@ -66,6 +66,12 @@ export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
         for (let j = 0; j < m; j++) { const dk = kur((i + (j + .5) / m) / n) * h / m; th += dk / 2; x += Math.cos(th) * h / m; y += Math.sin(th) * h / m; th += dk / 2; }
       }
       p = add(add(add(p, fw, x), [0, 1, 0], y), sd, b);
+    } else if (k === 'T') { // la pista enrosca alrededor de un eje que pasa por encima: el coche va pegado por dentro
+      const L = a, R = c, f = .3, fw = fwd(yaw), sd = der(yaw), sg = Math.sign(b), tot = Math.abs(b) * 2 * Math.PI, w = t => sm5(clamp(Math.min(t, 1 - t) / f, 0, 1)) / (1 - f); let ph = 0, l = 0; const F = [0], K = 400;
+      for (let i = 0; i < K; i++) { const d = w((i + .5) / K) * tot / K; ph += d; F.push(ph); l += Math.hypot(L / K, R * d); } const n = Math.round(l / STEP); let q = 0, ac = 0;
+      for (let i = 0; i < n; i++) { while (q < K - 1) { const d = Math.hypot(L / K, R * (F[q + 1] - F[q])); if (ac + d > l * i / n) break; ac += d; q++; } const d = Math.hypot(L / K, R * (F[q + 1] - F[q])), g = clamp((l * i / n - ac) / d, 0, 1), z = (q + g) / K * L, an = (F[q] + (F[q + 1] - F[q]) * g) * tot / ph, si = Math.sin(an) * sg, co = Math.cos(an);
+        push(add(add(add(p, fw, z), [0, 1, 0], R * (1 - co)), sd, R * si), { up: norm(add([-sd[0] * si, 0, -sd[2] * si], [0, 1, 0], co)), loop: 1, roll: 1 }); }
+      p = add(p, fw, L);
     }
   });
   return { pts, p, yaw, bordes };
@@ -113,7 +119,7 @@ export function buildTrack(layout = LAYOUT, y0 = 14) {
   return tr;
 }
 
-const nuevo = () => ({ i: 0, k: 0, s: 0, p: [0, 0, 0], t: [0, 0, 1], up: [0, 1, 0], n: [0, 1, 0], r: [-1, 0, 0], d: 0, h: 0, kr: 0, ku: 0, tw: 0, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0 });
+const nuevo = () => ({ i: 0, k: 0, s: 0, p: [0, 0, 0], t: [0, 0, 1], up: [0, 1, 0], n: [0, 1, 0], r: [-1, 0, 0], d: 0, h: 0, kr: 0, ku: 0, tw: 0, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, roll: 0 });
 // punto de la pista entre dos muestras; `o` permite reutilizar siempre el mismo objeto
 function marco(tr, i, k, o) {
   const { pts, N } = tr, a = pts[i], b = pts[i + 1 < N ? i + 1 : tr.abierta ? N - 1 : 0], L = a.len, k2 = k * k, k3 = k2 * k, h0 = 2 * k3 - 3 * k2 + 1, h1 = (k3 - 2 * k2 + k) * L, h2 = 3 * k2 - 2 * k3, h3 = (k3 - k2) * L, j = 1 - k;
@@ -123,7 +129,7 @@ function marco(tr, i, k, o) {
   x = a.up[0] * j + b.up[0] * k; y = a.up[1] * j + b.up[1] * k; z = a.up[2] * j + b.up[2] * k; const e = x * t[0] + y * t[1] + z * t[2]; x -= t[0] * e; y -= t[1] * e; z -= t[2] * e; l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); u[0] = x * l; u[1] = y * l; u[2] = z * l;
   r[0] = t[1] * u[2] - t[2] * u[1]; r[1] = t[2] * u[0] - t[0] * u[2]; r[2] = t[0] * u[1] - t[1] * u[0];
   const n = o.n; n[0] = u[0]; n[1] = u[1]; n[2] = u[2];
-  o.i = i; o.k = k; o.s = a.s + L * k; o.d = o.h = 0; o.kr = a.kr * j + b.kr * k; o.ku = a.ku * j + b.ku * k; o.tw = a.tw * j + b.tw * k; o.gap = a.gap; o.boost = a.boost; o.loop = a.loop; o.rampa = a.rampa; o.malla = a.malla;
+  o.i = i; o.k = k; o.s = a.s + L * k; o.d = o.h = 0; o.kr = a.kr * j + b.kr * k; o.ku = a.ku * j + b.ku * k; o.tw = a.tw * j + b.tw * k; o.gap = a.gap; o.boost = a.boost; o.loop = a.loop; o.rampa = a.rampa; o.malla = a.malla; o.roll = a.roll;
   return o;
 }
 export function sampleAt(tr, s, o = nuevo()) {

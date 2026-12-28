@@ -148,7 +148,9 @@ function conduce(c, inp, T, dt) {
   const de = T.loop ? 1 : Math.abs(c.u[1]), S = fuerzas(e, vf, vd, wr, c.st, inp.gas, inp.brake, cargas, dt, inclina(de, .3, .7), inclina(de, .4, .7));
   let ax = S[0], ay = S[1], aw = S[2]; const g = giroMax(v); c.amax = Math.max(8, v * g);
   if (T.loop && vf > 12) { // el looping es de un solo carril: lleva al coche por el centro y el volante solo lo desplaza
-    const psi = Math.atan2(dot(c.v, T.r), dot(c.v, T.t)); ay = clamp(v * v * T.kr + v * 5 * (clamp(c.st * .16 - T.d * .012, -.2, .2) - psi) + G * D[1] * .35, -90, 90);
+    const psi = Math.atan2(dot(c.v, T.r), dot(c.v, T.t));
+    if (T.roll) { const g = T.d * T.tw; ay = clamp(v * v * (T.kr - g * T.tw / (1 + g * g)) + v * 9 * (clamp(c.st * .12 - T.d * .03, -.22, .22) - psi) + G * D[1] * .35, -170, 170); } // en el tirabuzón, lejos del centro la pista gira más deprisa
+    else ay = clamp(v * v * T.kr + v * 5 * (clamp(c.st * .16 - T.d * .012, -.2, .2) - psi) + G * D[1] * .35, -90, 90);
     aw = clamp((ay / v + 6 * Math.atan2(vd, vf) - wr) * 45, -40, 40); c.amax = 60;
   }
   const b = -P.bajaD, h = -P.bajaF, x = ax * dt, y = ay * dt;

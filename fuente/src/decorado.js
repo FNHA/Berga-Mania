@@ -27,7 +27,7 @@ export function hazTerreno(tr, T, tema, semilla) {
     return -5 + a * (f - .2) + le * 40 * sm(.45, .8, g) + 12 * sm(.60, .72, g) * (1 - le);
   };
   // para cada punto: hasta dónde puede subir el suelo sin tapar la pista, y lo cerca que está
-  const M = []; for (let i = 0; i < N; i += 4) { const q = pts[i]; if (!q.loop || q.up[1] > .4 && q.p[1] < tr.y0 + 60) M.push(q.p[0], q.p[2], q.p[1] - 2.4 - Math.abs(q.r[1]) * 11 - (q.gap || q.malla ? 3.5 : 0)); }
+  const M = []; for (let i = 0; i < N; i += 4) { const q = pts[i]; if (!q.loop || q.roll || q.up[1] > .4 && q.p[1] < tr.y0 + 60) M.push(q.p[0], q.p[2], q.p[1] - 2.4 - Math.abs(q.r[1]) * 11 - (q.gap || q.malla ? 3.5 : 0)); }
   const limite = (x, z) => { let L = 1e9, D = 1e9; for (let i = 0; i < M.length; i += 3) { const dx = M[i] - x, dz = M[i + 1] - z, d2 = dx * dx + dz * dz; if (d2 > 90000) continue; const d = Math.sqrt(d2), l = M[i + 2] + Math.max(0, d - 19) * .55; if (l < L) L = l; if (d < D) D = d; } return [L, D]; };
   const H = new Float32Array((G + 1) * (G + 1)), DD = new Float32Array(H.length), X = new Float32Array(G + 1), Z = new Float32Array(G + 1); for (let i = 0; i <= G; i++) { X[i] = cx + eje(i / G * 2 - 1, rx); Z[i] = cz + eje(i / G * 2 - 1, rz); }
   for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const k = j * (G + 1) + i, x = X[i], z = Z[j]; let h = nat(x, z); const [L, D] = limite(x, z); if (D < 300) { const sube = tema === 'costa' && h < -3 ? 0 : tema === 'noche' ? 0 : 10 * sm(70, 14, D); h = Math.min(L, h + sube); } H[k] = h; DD[k] = D; }

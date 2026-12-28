@@ -9,6 +9,12 @@ Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cort
 - Primero corren todos una vez; después, en rueda, los que no van ganando. Con dos jugadores repite el que va perdiendo.
 - El mapa acaba cuando nadie puede retar al primero. Puntos: 10, 6, 4, 3, 2 y 1. En el mapa siguiente sale primero quien va peor.
 
+## Mapas, récords y sombras
+- Al azar (`src/mapas.js`): se junta lo pedido en «Piezas» con curvas de enlace, se busca el orden que mejor se corre (`coste`: engancha pronto, guarda lo fuerte para el último tercio, no junta dos sustos, frena después de lo rápido) y se encadena sin cruces. El piloto automático tiene que acabarlo, también yendo despacio.
+- A mano (`src/editor.js`, `src/plano.js`): una fila de piezas del catálogo `src/piezas.js`, vista como un plano en 3D. Se guarda si el piloto lo acaba o si lo acaba una persona al probarlo.
+- `src/archivo.js` guarda en el navegador los mapas propios y el récord de cada circuito con su nombre, su fecha y su sombra. Se recuerdan los 24 últimos mapas al azar corridos; los guardados a propósito no caducan. Un mapa se puede pasar a otro equipo con un enlace (`#mapa=…`).
+- La sombra es la de quien va primero y solo sale cuando alguien ha acabado una vuelta; en Opciones se puede ver la del récord histórico, las dos o ninguna.
+
 ## Código
 - Pista y mapas: `src/track.js` (piezas), `src/mapas.js` (generador, trazada, tiempo de la casa y medallas), `src/taller.js` y `src/obrero.js` (los calcula en segundo plano), `src/circuitos.json` (los fijos).
 - Conducción: `src/fuerzas.js` (motor, marchas, dirección, agarre, derrape y freno; números en `E`) y `src/phys.js` (suspensión, vuelo, muros y piloto automático; números en `P`).
@@ -23,8 +29,8 @@ Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cort
 - En «Auto» mide lo que tarda la tarjeta gráfica y ajusta la nitidez poco a poco; solo si no basta baja la calidad.
 
 ## Pruebas (`tests/`)
-- Sin navegador: `real` (el coche frente a una carrera real con los mismos mandos), `freno`, `rumbo`, `fisica`, `caidas`, `pista`, `turnos`, `entrada` (mandos de PS4 y Xbox en Chrome, Firefox y Linux).
-- Con navegador: `partida` (una partida entera con mando), `version`, `sonido`, `marco`, `directo`. `PW` es la ruta de Playwright y `CHROME` la del navegador.
+- Sin navegador: `piezas` (cada pieza con todos sus ajustes y mapas pedidos), `real` (el coche frente a una carrera real con los mismos mandos), `freno`, `rumbo`, `fisica`, `caidas`, `pista`, `turnos`, `entrada` (mandos de PS4 y Xbox en Chrome, Firefox y Linux).
+- Con navegador: `partida` (una partida entera con mando), `editor` (sombras, récords, siguiente circuito, piezas, editor y enlaces), `version`, `sonido`, `marco`, `directo`. `PW` es la ruta de Playwright y `CHROME` la del navegador.
 - `partida` con `MANDO_REAL=1` usa un mando de PS4 virtual conectado al sistema (`mando-virtual.py`); se ejecuta en GitHub Actions, en Windows y en Linux, antes de publicar (flujo `previa`, rama `nueva`).
 - `lab/`: bancos de pruebas (`genera` y `novatos` para el generador, `mundo` y `juego` para fotos, y los de conducción). `herramientas/circuitos.mjs` elige los circuitos fijos.
 - Si cambia la conducción hay que subir `P.ver`: los récords viejos dejan de valer.

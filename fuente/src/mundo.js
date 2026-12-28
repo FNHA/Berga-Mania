@@ -82,17 +82,17 @@ export class Mundo {
   pasa(m, a) { const R = this.r; this.tri.material = m; R.setRenderTarget(a); R.render(this.q, this.qc); }
   /** Dibuja un cuadro. o: vel, turbo (0..1), velo (fundido a negro), golpe (destello), t. */
   dibuja(cam, o) {
-    const R = this.r, gl = this.gl, c = NIVELES[this.nivel]; R.info.reset(); if (this.pideSombra) this.pintaSombra(cam); U.uT.value = o.t % 1000;
+    const R = this.r, gl = this.gl, c = NIVELES[this.nivel]; R.info.reset(); if (this.pideSombra && !o.escena) this.pintaSombra(cam); U.uT.value = o.t % 1000;
     let q = null; if (this.reloj && !this.mide) { this.recoge(); if (this.pend.length < 4) { q = gl.createQuery(); gl.beginQuery(this.reloj.TIME_ELAPSED_EXT, q); } }
     if (o.coche) this.somCoche.pinta(o.coche.position, o.coche.quaternion);
-    const w = Math.max(2, Math.round(this.w * this.escala)), h = Math.max(2, Math.round(this.h * this.escala)), rt = this.rt; rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h); rt.scissorTest = true; R.setRenderTarget(rt); R.render(this.es, cam);
+    const w = Math.max(2, Math.round(this.w * this.escala)), h = Math.max(2, Math.round(this.h * this.escala)), rt = this.rt; rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h); rt.scissorTest = true; R.setRenderTarget(rt); R.render(o.escena || this.es, cam);
     const u = this.fin, B = this.bl; u.k.value.set(w / this.w, h / this.h); u.px.value.set(1 / this.w, 1 / this.h);
     if (B.length) {
       const p = this.mPre.uniforms; p.t.value = rt.texture; p.k.value.copy(u.k.value); p.px.value.copy(u.px.value); this.pasa(this.mPre, B[0]); const b = this.mBaja.uniforms, s = this.mSube.uniforms;
       for (let i = 1; i < B.length; i++) { b.t.value = B[i - 1].texture; b.px.value.set(.5 / B[i].width, .5 / B[i].height); this.pasa(this.mBaja, B[i]); }
       R.autoClear = false; for (let i = B.length - 1; i > 0; i--) { s.t.value = B[i].texture; s.px.value.set(.5 / B[i].width, .5 / B[i].height); s.f.value = .85; this.pasa(this.mSube, B[i - 1]); } R.autoClear = true; u.b.value = B[0].texture;
     }
-    u.t.value = rt.texture; u.vel.value = o.vel || 0; u.turbo.value = o.turbo || 0; u.velo.value = o.velo || 0; u.golpe.value = o.golpe || 0; u.tm.value = o.t % 100; u.asp.value = Math.min(1.8, this.aspecto); u.nit.value = this.escala < .97 ? .16 : .09; this.pasa(this.mFin, null);
+    u.t.value = rt.texture; u.vel.value = o.vel || 0; u.turbo.value = o.turbo || 0; u.velo.value = o.velo || 0; u.expo.value = o.escena ? 1.15 : this.mapa?.T.expo ?? 1; u.golpe.value = o.golpe || 0; u.tm.value = o.t % 100; u.asp.value = Math.min(1.8, this.aspecto); u.nit.value = this.escala < .97 ? .16 : .09; this.pasa(this.mFin, null);
     if (q) { gl.endQuery(this.reloj.TIME_ELAPSED_EXT); this.pend.push(q); }
   }
   recoge() { const gl = this.gl; while (this.pend.length) { const q = this.pend[0]; if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) break; if (!gl.getParameter(this.reloj.GPU_DISJOINT_EXT)) { const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; if (ms > 0 && ms < 400) this.gpu = this.gpu ? this.gpu + (Math.min(ms, this.gpu * 1.6 + 1.5) - this.gpu) * .15 : Math.min(ms, 30); /* un pico suelto no cuenta */ } gl.deleteQuery(q); this.pend.shift(); } }

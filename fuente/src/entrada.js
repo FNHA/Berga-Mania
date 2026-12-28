@@ -22,14 +22,14 @@ export function traduce(p) {
 const activo = m => Math.abs(m.x) > .3 || Math.abs(m.y) > .3 || m.gas > .2 || m.freno > .2 || m.equis || m.o || m.cuadrado || m.triangulo || m.opciones || m.arriba || m.abajo || m.izq || m.der || m.r1 || m.l1;
 let elegido = -1; const antes = {}, rep = {};
 function mandos() { if (ent.sin) return []; try { const l = navigator.getGamepads ? navigator.getGamepads() : [], o = []; for (const p of l) if (p && p.connected !== false && p.buttons.length > 5) o.push(p); return o; } catch { ent.sin = true; cola.push('sinmando'); return []; } }
-const SUC = [['equis', 'ok'], ['o', 'o'], ['cuadrado', 'control'], ['triangulo', 'control'], ['opciones', 'pausa'], ['r1', 'camara'], ['l1', 'camara']], DIR = ['arriba', 'abajo', 'izq', 'der'];
+const SUC = [['equis', 'ok'], ['o', 'o'], ['cuadrado', 'cuadrado'], ['triangulo', 'triangulo'], ['opciones', 'pausa'], ['r1', 'r1'], ['l1', 'l1']], DIR = ['arriba', 'abajo', 'izq', 'der'];
 
 if (typeof addEventListener !== 'undefined') {
   addEventListener('gamepadconnected', e => { cola.push('conectado'); ent.nombre = e.gamepad.id; }); addEventListener('gamepaddisconnected', e => { if (e.gamepad.index === elegido) { elegido = -1; cola.push('desconectado'); } });
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') { if (e.code === 'Enter' || e.code === 'Escape') e.target.blur(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.code; if (/^(Arrow|Space|Backspace|Tab$)/.test(k)) e.preventDefault(); if (!e.repeat) teclas[k] = 1;
-    const s = { ArrowUp: 'arriba', ArrowDown: 'abajo', ArrowLeft: 'izq', ArrowRight: 'der', KeyW: 'arriba', KeyS: 'abajo', KeyA: 'izq', KeyD: 'der' }[k] || (!e.repeat && { Enter: 'enter', NumpadEnter: 'enter', Space: 'espacio', KeyR: 'reinicia', Delete: 'reinicia', Backspace: 'borra', Escape: 'escape', KeyP: 'pausa', KeyC: 'camara', KeyM: 'mudo', KeyF: 'pantalla' }[k]); if (s) cola.push(s);
+    const s = { ArrowUp: 'arriba', ArrowDown: 'abajo', ArrowLeft: 'izq', ArrowRight: 'der', KeyW: 'arriba', KeyS: 'abajo', KeyA: 'izq', KeyD: 'der' }[k] || (!e.repeat && { Enter: 'enter', NumpadEnter: 'enter', Space: 'espacio', KeyR: 'reinicia', Delete: 'reinicia', Backspace: 'borra', Escape: 'escape', KeyP: 'pausa', KeyC: 'camara', KeyM: 'mudo', KeyF: 'pantalla', KeyQ: 'antes', KeyE: 'despues', KeyN: 'anade', KeyZ: 'deshace' }[k]); if (s) cola.push(s);
   });
   addEventListener('keyup', e => { teclas[e.code] = 0; }); addEventListener('blur', () => { for (const k in teclas) teclas[k] = 0; });
 }
