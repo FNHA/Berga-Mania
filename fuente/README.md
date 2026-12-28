@@ -13,3 +13,10 @@ Juego de coches 3D por turnos con un solo mando: contrarreloj en un circuito cor
 - Coche: adaptado (piezas quitadas, simplificado, pintura y kit de carreras nuevos) de [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), © 2024 Darmstadt Graphics Group GmbH, autor Eric Chadwick, licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), a partir de un modelo de dominio público de Unity Fan.
 - Neumáticos: grabación de Landeplage (CC0) y golpe de Kenney (CC0), del Starter Kit Racing de Kenney. Motor: sintetizado con `herramientas/sonido/motor.c`.
 - three.js (MIT).
+
+## De dónde sale la conducción
+El comportamiento busca el de los juegos arcade de contrarreloj, sobre todo los de coche que derrapa. No hay código ni archivos de ningún juego: solo tablas propias en `src/phys.js` ajustadas a medidas publicadas por aficionados.
+- Aceleración: tiempos 0-100, 0-200, 0-300 y 0-400 km/h medidos en https://forum.maniaplanet.com/viewtopic.php?t=3385 (`node lab/medidas.mjs` los compara).
+- Freno, agarre lateral según la velocidad y gravedad: https://github.com/ToothyDev/TrackManiaMaker (`data/physics/Stadium.json`, medido de repeticiones).
+- Cambios de marcha: https://sessiom.github.io/TrackmaniaSkills/
+- Derrape y vuelo: descripciones de jugadores (se mantiene solo, girar más lo cierra, contravolante para salir, freno en el aire para parar el giro). Sin cifras publicadas: ajustado a ojo con `lab/tm.mjs`.

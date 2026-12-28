@@ -7,7 +7,7 @@ const lanza = v => { const c = F.newCar(plano, 600, v); return c; };
 const corre = (c, seg, f, cada) => { for (let t = 0; t < seg; t += F.DT) { F.step(plano, c, f(t), F.DT); cada && cada(t, c); } };
 export function medidas() {
   const R = {};
-  { const c = F.newCar(plano, 6, 0); const m = {}; corre(c, 14, () => ({ steer: 0, gas: 1, brake: 0 }), t => { for (const k of [100, 200, 300]) if (!m[k] && c.vel * 3.6 >= k) m[k] = +t.toFixed(2); }); R.acelera = JSON.stringify(m) + ' punta ' + (c.vel * 3.6 | 0) + ' km/h'; }
+  { const c = F.newCar(plano, 6, 0); const m = {}; corre(c, 40, () => ({ steer: 0, gas: 1, brake: 0 }), t => { for (const k of [100, 200, 300, 400]) if (!m[k] && c.vel * 3.6 >= k) m[k] = +t.toFixed(2); }); R.acelera = JSON.stringify(m) + ' punta ' + (c.vel * 3.6 | 0) + ' km/h'; }
   { const c = lanza(85); let d0 = c.s, t0 = 0; corre(c, 3, () => ({ steer: 0, gas: 0, brake: 1 }), t => { if (!t0 && c.vel < 2) { t0 = t; R.frena = `306→0 en ${t.toFixed(2)} s y ${(c.s - d0) | 0} m`; } }); }
   for (const v of [30, 50, 70, 88]) { // golpe de volante a fondo
     const c = lanza(v); corre(c, .4, () => ({ steer: 0, gas: .6, brake: 0 }));

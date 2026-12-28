@@ -1,8 +1,9 @@
 // Física del coche: cuerpo rígido en 3D con cuatro ruedas de suspensión independiente, neumáticos con límite de agarre,
 // reparto de peso, derrape gobernado por el volante, vuelo libre y choques por impulsos. Paso fijo: mismo control, misma vuelta.
 import { locate, sampleAt, dot, cross, norm, HALF as ANCHO } from './track.js';
-export const DT = 1 / 240, G = 26;
+export const DT = 1 / 240, G = 25;
 export const P = {
+  ver: 3,                                       // cambia con las tablas de abajo: un récord solo vale para su física
   a: 1.4, via: .94, hc: .46,                    // eje a centro, media vía, altura del centro de masas
   Ix: 1.7, Iy: 1.75, Iz: .5,                    // inercias (cabeceo, guiñada, balanceo) por unidad de masa
   k: 105, k3: 5200, cb: 6.5, cr: 9.5, tope: .15, // muelle, dureza progresiva, amortiguación al hundir y al extender, recorrido
@@ -10,14 +11,13 @@ export const P = {
   pico: .105, desliza: .84, desliza2: 1.12,      // ángulo de deriva con agarre máximo; agarre deslizando y en derrape
   giroMax: 2.1,                                 // giro máximo a baja velocidad (rad/s)
   sub: .97,                                     // reserva del eje delantero: el coche nunca se cruza solo
-  emp: 31, pot: 1090, vtope: 108, turbo: 34, turboT: .45, freno: 56, retiene: 5,
+  vtope: 88, turbo: 34, turboT: .5, retiene: 5,
   tauG: .06, kG: 22, parG: 26,               // respuesta de la guiñada en agarre
-  bMax0: .66, bMax1: .43, kB: 6.5, kW: 15, par: 11, alivio: .65, // derrape: ángulo a 30 y a 90 m/s, rapidez del ángulo y de la guiñada, ayuda máxima
+  bMax0: .66, bMax1: .43, kB: 6.5, kW: 15, par: 11, alivio: .85, sostiene: .7, // derrape: ángulo a 30 y a 90 m/s, rapidez del ángulo y de la guiñada, ayuda máxima
   rebote: .18, roceMuro: 1, golpe1: .2, golpe2: .08, golpeMax: .62,
-  digSube: 8, digSube2: 5, digBaja: 16, anaSube: 26,       // rapidez del volante con botones y con palanca
-  adhesion: 9, ayuda: 1, rampaV: .45, rampaK: 3.2,
+  digSube: 12, digSube2: 8, digBaja: 16, anaSube: 26,       // rapidez del volante con botones y con palanca
+  adhesion: 9, aireAyuda: 1.6, ayuda: 1, rampaV: .45, rampaK: 3.2,
 };
-P.arr = P.pot / 91 / (91 * 91);                 // resistencia del aire para una punta de unos 91 m/s (328 km/h)
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b - a) * k;
 const RUEDAS = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // [izquierda+, delante+]
 const ESQ = [[1.02, 2.12], [-1.02, 2.12], [1.02, -2.0], [-1.02, -2.0]];
@@ -77,8 +77,13 @@ const punto = (c, x, y, z) => [c.l[0] * x + c.u[0] * y + c.f[0] * z, c.l[1] * x 
 const curvaAg = (x, d) => x < 1 ? x * (1.5 - .5 * x * x) : 1 - (1 - d) * (() => { const t = clamp((x - 1) / 2.4, 0, 1); return t * t * (3 - 2 * t); })();
 const util = N => N < P.carga0 ? N : P.carga0 + (N - P.carga0) * .3; // la carga extra ayuda cada vez menos
 
-export const empuje = v => Math.min(P.emp, P.pot / Math.max(v, 1));
-const MARCHAS = [0, 15, 26, 38, 51, 65, 80, 200];
+// Tablas por velocidad (m/s), ajustadas a medidas publicadas de coches arcade de contrarreloj (ver README): motor corto y agarre enorme.
+const tabla = T => v => { let i = 1; while (i < T.length - 1 && v > T[i][0]) i++; const [a, x] = T[i - 1], [b, y] = T[i]; return lerp(x, y, clamp((v - a) / (b - a), 0, 1)); };
+export const empuje = tabla([[0, 20], [22, 17.5], [32, 10.2], [55, 7.3], [70, 5.4], [97, 3.9], [111, 3], [121, 0]]);   // 100 km/h en 1,5 s, 200 en 4,9, 300 en 10,1
+export const frenada = tabla([[0, 24], [17, 34], [30, 40], [49, 45], [67, 51], [83, 54], [139, 60]]);
+export const agarre = tabla([[0, 50], [30, 55], [44, 64], [58, 68], [72, 75], [86, 81], [114, 99], [128, 107]]);       // aceleración lateral a fondo de volante
+const muV = v => agarre(v) / (P.sub * (G + P.aero * v * v));
+const MARCHAS = [0, 28, 44.5, 65, 95, 200];
 
 let HALF = ANCHO; // medio ancho de la pista en uso
 export function step(tr, c, inp, dt = DT) {
@@ -150,16 +155,16 @@ function conduce(tr, c, inp, T, dt) {
   const n = T.n, st = c.st;
   let fn = dot(c.f, n); const F = norm([c.f[0] - n[0] * fn, c.f[1] - n[1] * fn, c.f[2] - n[2] * fn]), D = cross(F, n); // adelante y derecha sobre el asfalto
   const vf = dot(c.v, F), vr = dot(c.v, D), wr = -dot(c.w, n), va = Math.abs(vf), v = Math.hypot(vf, vr);
-  const NF = c.carga[0] + c.carga[1], NR = c.carga[2] + c.carga[3], uF = util(NF), uR = util(NR), a = P.a;
+  const mu = muV(v), NF = c.carga[0] + c.carga[1], NR = c.carga[2] + c.carga[3], uF = util(NF), uR = util(NR), a = P.a;
   // turbo del suelo
   if (T.boost && Math.abs(T.d) < 6 && vf > 0) c.boostT = P.turboT;
   // --- motor y frenos
   let ax = 0;
-  if (inp.gas > 0) ax += inp.gas * empuje(v) * (c.cambio > 0 ? .8 : 1);
-  if (inp.brake > 0) ax += vf > 1.5 ? -inp.brake * (c.dr > .5 ? 20 : P.freno) : vf > -13 ? -inp.brake * 16 : 0;
+  if (inp.gas > 0) ax += inp.gas * empuje(v) * (c.cambio > 0 ? .6 : 1);
+  if (inp.brake > 0) ax += vf > 1.5 ? -inp.brake * (c.dr > .5 ? 20 : frenada(v)) : vf > -13 ? -inp.brake * 16 : 0;
   if (!inp.gas && !inp.brake) ax -= clamp(vf, -1, 1) * P.retiene;
   if (c.boostT > 0) { c.boostT -= dt; if (v < P.vtope) ax += P.turbo; }
-  ax -= P.arr * vf * va + clamp(vf, -1, 1) * .5;
+  if (v > 121) ax -= (v - 121) * .8;
   // --- derrape: se provoca frenando con el volante girado (o al caer cruzado) y se gobierna con el volante
   const beta = va > 3 || v > 6 ? Math.atan2(vr, vf) : 0; c.beta = beta;
   if (!c.drOn && vf > 0 && c.suelo >= 3 && !T.loop) {
@@ -170,14 +175,14 @@ function conduce(tr, c, inp, T, dt) {
   if (c.drOn) {
     c.drT += dt; const cruce = -beta * c.drS, dentro = st * c.drS; c.drPico = Math.max(c.drPico, cruce);
     if (dentro < -.25 && cruce < .08) { if (c.frenoT > 0 && v > 24) { c.drS = -c.drS; c.drT = 0; c.drPico = 0; } else c.drOn = 0; }
-    else if (v < 13 || vf < 0 || (c.drT > .22 && cruce < .055 && inp.brake < .25) || (c.drT > .5 && c.drPico < .08)) c.drOn = 0;
+    else if (v < 16 || vf < 0 || (c.drT > .22 && cruce < .055 && inp.brake < .25) || (c.drT > .5 && c.drPico < .08)) c.drOn = 0;
   }
   c.dr += (c.drOn - c.dr) * Math.min(1, dt * (c.drOn ? 16 : 6));
   // --- neumáticos traseros
   const vq = Math.max(va, 9), vrR = vr - wr * a, vrF = vr + wr * a, alR = Math.atan2(vrR, vq), xR = Math.abs(alR) / P.pico;
-  const gR = lerp(curvaAg(xR, P.desliza), Math.min(1, xR * .9) * P.desliza2 * (inp.brake > .25 ? .82 : 1), c.dr), FR = -Math.sign(alR) * P.mu * uR * gR * (T.loop ? 2 : 1);
+  const gR = lerp(curvaAg(xR, P.desliza), Math.min(1, xR * .9) * P.desliza2 * (inp.brake > .25 ? .82 : 1), c.dr), FR = -Math.sign(alR) * mu * uR * gR * (T.loop ? 2 : 1);
   // --- neumáticos delanteros: el volante pide una fuerza lateral, siempre dentro de lo que el agarre da
-  const cap = (T.loop ? 2 : 1) * P.mu * Math.min(uF, uR * P.sub), capT = Math.min(2 * cap, Math.max(P.giroMax * Math.max(va, 2), 3)); c.amax = capT;
+  const cap = (T.loop ? 2 : 1) * mu * Math.min(uF, uR * P.sub), capT = Math.min(2 * cap, Math.max(P.giroMax * Math.max(va, 2), 3)); c.amax = capT;
   const reversa = vf < -.5 ? -1 : 1;
   let lat = st * capT;
   // con el volante suelto el coche se endereza solo hacia donde va la pista; en el looping acompaña del todo
@@ -191,11 +196,14 @@ function conduce(tr, c, inp, T, dt) {
   if (T.loop && vf > 12) {
     const psi = Math.atan2(dot(c.v, T.r), dot(c.v, T.t)); lat = clamp(v * v * T.kr + v * 5 * (clamp(st * .16 - T.d * .012, -.2, .2) - psi) + G * D[1] * .35, -90, 90); c.drOn = 0;
   }
-  let FF = lat / 2, limF = T.loop ? 60 : P.mu * uF;
+  let FF = lat / 2, limF = T.loop ? 60 : mu * uF;
   const wObj = (FF + FR) / Math.max(v, 6);
   if (c.dr > .02) {
     const cruce = -beta * c.drS, dentro = clamp(st * c.drS, -1, 1), bM = lerp(P.bMax0, P.bMax1, clamp((v - 30) / 60, 0, 1)) * (inp.brake > .25 ? 1.12 : 1);
-    const bObj = dentro > .05 ? bM * Math.pow(dentro, .75) : 0, aL = (FF * 0 + FR + limF * .95 * c.drS * Math.max(.25, dentro)) / Math.max(v, 8);
+    // sin tocar nada el derrape sigue y se cierra poco a poco; hacia dentro cierra más la curva (y cuesta velocidad); contravolante lo corta
+    const pide = dentro > .05 ? bM * Math.pow(dentro, .75) : 0; if (c.drT < .05) c.bT = pide;
+    c.bT = dentro < -.05 ? 0 : pide >= (c.bT || 0) ? pide : pide + (c.bT - pide) * Math.exp(-dt / (dentro > .15 ? .15 : P.sostiene));
+    const bObj = c.bT, aL = (FF * 0 + FR + limF * .95 * c.drS * Math.max(.25, dentro)) / Math.max(v, 8);
     // giro que lleva el ángulo de derrape hacia el que pide el volante
     const w = dot2(c, D, dt, v) + c.drS * clamp(P.kB * (bObj - cruce), -3.4, 3), M = P.kW * (w - wr);
     const FD = clamp((P.Iy * M + FR * a) / a, -limF * 1.06, limF * 1.06);
@@ -220,7 +228,7 @@ function conduce(tr, c, inp, T, dt) {
   impulso(c, rF, D[0] * mF * cd - F[0] * mF * sd * .5, D[1] * mF * cd - F[1] * mF * sd * .5, D[2] * mF * cd - F[2] * mF * sd * .5);
   impulso(c, rR, D[0] * mR + F[0] * mx, D[1] * mR + F[1] * mx, D[2] * mR + F[2] * mx);
   // cambio de marchas (sonido y un tironcito)
-  let g = 1; while (g < 7 && v > MARCHAS[g] * (g < c.marcha ? .9 : 1)) g++;
+  let g = 1; while (g < 5 && v > MARCHAS[g] * (g < c.marcha ? .9 : 1)) g++;
   if (c.cambio > 0) c.cambio -= dt; if (g !== c.marcha) { if (g > c.marcha) c.cambio = .09; c.marcha = g; }
 }
 const par2 = (c, n, wr) => { c.w[0] -= n[0] * wr; c.w[1] -= n[1] * wr; c.w[2] -= n[2] * wr; };
@@ -230,12 +238,10 @@ function dot2(c, D, dt, v) { // velocidad con que gira la trayectoria (filtrada)
 }
 
 function vuela(tr, c, inp, T, dt) {
-  // en el aire: el morro sigue la trayectoria, el coche busca la inclinación del aterrizaje; volante = giro suave, freno = frena el giro
-  const L = sampleAt(tr, c.s + Math.min(60, c.vel * .35)), vd = norm(c.v);
-  const up = norm([c.u[0], c.u[1], c.u[2]]), ob = norm([L.up[0] * .8, L.up[1] * .8 + .2, L.up[2] * .8]);
-  const e1 = cross(up, ob), e2 = cross(c.f, vd), k1 = 7, k2 = 5, am = inp.brake > .3 ? 7 : 3.2, wr = clamp(c.st, -1, 1) * 1.1;
-  for (let i = 0; i < 3; i++) c.w[i] += (e1[i] * k1 + e2[i] * k2 * (inp.brake > .3 ? .3 : 1) - c.u[i] * wr * 2.4 - c.w[i] * am) * dt;
-  const D = cross(c.f, c.u), x = c.st * 7 * dt; c.v[0] += D[0] * x; c.v[2] += D[2] * x;
+  // en el aire: vuela como una piedra y conserva el giro con el que despegó; un toque de freno lo detiene en seco y mantenerlo lo frena un poco
+  const L = sampleAt(tr, c.s + Math.min(60, c.vel * .35)), ob = norm([L.up[0] * .8, L.up[1] * .8 + .2, L.up[2] * .8]), e = cross(c.u, ob), am = inp.brake > .3 ? 16 : .5;
+  for (let i = 0; i < 3; i++) c.w[i] += (e[i] * P.aireAyuda - c.w[i] * am) * dt;
+  const x = 1 - (.03 + (inp.brake > .3 ? .1 : 0)) * dt; c.v[0] *= x; c.v[1] *= x; c.v[2] *= x;
   c.dr = Math.max(0, c.dr - dt * 2); c.vp = null; if (c.boostT > 0) c.boostT -= dt; c.patina[0] = c.patina[1] = 0; c.beta = 0;
 }
 
@@ -293,7 +299,7 @@ export function planea(tr, trazada = () => 0, k = 1) {
   const kap = tr.pts.map((q, i) => { const w = 5, a = path[(i - w + N) % N], b = path[i], e = path[(i + w) % N], u = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), z = norm([e[0] - b[0], e[1] - b[1], e[2] - b[2]]), l = (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + Math.hypot(e[0] - b[0], e[1] - b[1], e[2] - b[2])) / 2; return dot([z[0] - u[0], z[1] - u[1], z[2] - u[2]], q.r) / l; });
   const vm = tr.pts.map((q, i) => {
     const kk = Math.abs(kap[i]); if (q.loop || q.gap || kk < 1e-4) return 140; let v = 20;
-    for (; v < 140; v += 1) { const lado = -G * q.r[1] * Math.sign(kap[i]), N2 = G * q.up[1] + P.aero * v * v + Math.max(0, v * v * kap[i] * -Math.sign(1) * 0) + v * v * kk * Math.sqrt(Math.max(0, 1 - q.up[1] * q.up[1])); if (v * v * kk * q.up[1] - lado > 2 * P.mu * util(N2 / 2) * P.sub * k) break; } return v;
+    for (; v < 140; v += 1) { const lado = -G * q.r[1] * Math.sign(kap[i]), N2 = G * q.up[1] + P.aero * v * v + Math.max(0, v * v * kap[i] * -Math.sign(1) * 0) + v * v * kk * Math.sqrt(Math.max(0, 1 - q.up[1] * q.up[1])); if (v * v * kk * q.up[1] - lado > 2 * muV(v) * util(N2 / 2) * P.sub * k) break; } return v;
   });
   for (let r = 0; r < 2; r++) for (let i = N - 1; i >= 0; i--) { const b = vm[(i + 1) % N]; vm[i] = Math.min(vm[i], Math.sqrt(b * b + 2 * 44 * tr.pts[i].len)); }
   return { d: tr.pts.map(q => trazada(q.s)), kap, vm };
