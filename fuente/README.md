@@ -3,7 +3,7 @@
 Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cortos (20 a 35 s), al azar y construidos a la vista, o 12 circuitos fijos. Cada piloto tiene un depósito por mapa: quien va primero descansa y los demás gastan gasolina para batirle.
 
 ## Reglas (`src/turnos.js`)
-- Reiniciar la vuelta (○, R o ↺) es al momento y sigue la misma persona; la gasolina gastada no vuelve. El mando cambia de manos al acabar una vuelta o al quedarse sin gasolina.
+- Reiniciar la vuelta (○, R o ↺) es al momento y sigue la misma persona; la gasolina gastada no vuelve. El mando cambia de manos al acabar una vuelta. Si el depósito se vacía a media vuelta, esa vuelta se termina y cuenta, pero es la última.
 - Primero corren todos una vez; después, en rueda, los que no van ganando. Con dos jugadores repite el que va perdiendo.
 - El mapa acaba cuando nadie puede retar al primero. Puntos: 10, 6, 4, 3, 2 y 1. En el mapa siguiente sale primero quien va peor.
 

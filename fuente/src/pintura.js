@@ -16,13 +16,13 @@ float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<6;i++){v+=a*nz(p);p=mat2(1.6,1.2
 /**
  * Material del mundo. Opciones: map, color, brillo [dureza, fuerza, reflejo], emite (fuerza de luz propia), plano (caras planas),
  * col (color por vértice), obra (se construye), viento (altura desde la que se mueve), coche (recibe la sombra del coche), sinSombra,
- * mapaMundo (escala del dibujo en metros), transparente, doble, agua, gente, ventanas.
+ * mapaMundo (escala del dibujo en metros), transparente, doble, agua.
  */
 export function materia(o = {}) {
   const D = {}, u = { ...U, uColor: { value: new THREE.Color(o.color ?? 0xffffff) } };
   if (o.map) { D.MAPA = 1; u.uMap = { value: o.map }; } if (o.mapaMundo) D.MUNDO = o.mapaMundo.toFixed(5);
   if (o.brillo) { D.BRILLO = 1; u.uBrillo = { value: new THREE.Vector3(...o.brillo) }; } if (o.emite) { D.EMITE = 1; u.uEmite = { value: o.emite }; }
-  for (const [k, n] of [['plano', 'PLANO'], ['col', 'COLOR'], ['obra', 'OBRA'], ['coche', 'COCHE'], ['sinSombra', 'SINSOMBRA'], ['agua', 'AGUA'], ['gente', 'GENTE'], ['ventanas', 'VENTANAS'], ['solo', 'SOLO'], ['suave', 'SUAVE']]) if (o[k]) D[n] = 1;
+  for (const [k, n] of [['plano', 'PLANO'], ['col', 'COLOR'], ['obra', 'OBRA'], ['coche', 'COCHE'], ['sinSombra', 'SINSOMBRA'], ['agua', 'AGUA'], ['solo', 'SOLO'], ['suave', 'SUAVE']]) if (o[k]) D[n] = 1;
   if (o.viento !== undefined) D.VIENTO = o.viento.toFixed(3); if (o.mueve) { D.MUEVE = 1; u.uMueve = o.mueve; }
   const m = new THREE.ShaderMaterial({ defines: D, uniforms: u, side: o.doble ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.transparente, depthWrite: o.transparente ? false : true, polygonOffset: !!o.encima, polygonOffsetFactor: -(o.encima || 0), polygonOffsetUnits: -(o.encima || 0), blending: o.suma ? THREE.AdditiveBlending : THREE.NormalBlending,
     vertexShader: `
@@ -110,11 +110,6 @@ export function materia(o = {}) {
       ${o.transparente ? 'b*=tx;' : 'b.rgb*=tx.rgb;'}
       #endif
       ${o.pinta || ''}
-      #ifdef GENTE
-      {vec2 g=vU,c=floor(g);float a=h21(c+3.),f=h21(c+9.),sal=abs(sin(uT*(4.+f*4.)+a*6.3))*step(.45,f)*.10;vec2 q=(fract(g)-vec2(.5,.40+sal))*vec2(.66,1.5);q.x+=(a-.5)*.12;
-       float w=fwidth(q.y)+.006,cab=1.-smoothstep(.125-w,.125+w,length(q-vec2(0.,.30))),hom=1.-smoothstep(.0,w*1.5,length(max(abs(q-vec2(0.,-.34))-vec2(.11,.38),0.))-.12),bra=step(.72,f)*(1.-smoothstep(.045,.045+w,abs(abs(q.x)-.22+q.y*.12)))*step(abs(q.y-.22),.24);
-       vec3 ro=.35+.65*cos(6.283*(a+vec3(0.,.33,.67))),pi=mix(vec3(.90,.62,.44),vec3(.42,.24,.15),step(.6,h21(c+5.)));b.rgb=mix(b.rgb*vec3(.16,.17,.21),mix(ro*ro,pi,max(cab,bra)),max(max(cab,hom),bra));if(q.y>.335&&cab>.5)b.rgb=mix(vec3(.05,.03,.02),ro.gbr,step(.5,a));}
-      #endif
       vec3 c;
       #ifdef SOLO
       c=b.rgb*uEmite;
@@ -145,9 +140,6 @@ export function materia(o = {}) {
       c=b.rgb*(amb+uLuz*max(nl,0.)*s);
       #ifdef COCHE
       if(uFaro>0.&&vJ.z>1.8){float z=vJ.z-1.8,a=.55+z*.17,x=(abs(vJ.x)-.62)/a;c+=b.rgb*vec3(1.,.93,.80)*uFaro*exp(-x*x*1.6)*smoothstep(.2,4.5,z)*exp(-z*.055)*(1.-smoothstep(1.2,4.,abs(vJ.y)));}
-      #endif
-      #ifdef VENTANAS
-      {vec2 w0=fwidth(vU);float lo=exp2(floor(max(0.,log2(max(w0.x,w0.y)*3.4))));vec2 g=vU/lo,cc=floor(g),w=w0/lo,f=fract(g),e=.5*w+.015;float h=h21(cc+floor(vC.r*91.)),on=step(.54,h)*(.5+.9*h21(cc+2.));vec2 a=smoothstep(vec2(.18,.22)-e,vec2(.18,.22)+e,f)*(1.-smoothstep(vec2(.82,.80)-e,vec2(.82,.80)+e,f));c=mix(c,mix(vec3(1.,.74,.38),vec3(.45,.75,1.),step(.62,h21(cc+7.)))*on*1.35+.010,a.x*a.y*step(abs(N.y),.5));}
       #endif
       #ifdef BRILLO
       {vec3 H=normalize(V+uSol);float nh=max(dot(N,H),0.),bl=uBrillo.y;

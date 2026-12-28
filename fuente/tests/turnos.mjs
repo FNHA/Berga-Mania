@@ -10,7 +10,7 @@ for (let n = 1; n <= 16; n++) for (let rep = 0; rep < 60; rep++) {
       const sin = m.j.some((j, q) => !j.salidas && j.fuel > 0 && q !== i); if (m.j[i].salidas) prueba(!sin, 'repite alguien antes de que corran todos'); T.sale(P);
       // reinicios: sigue el mismo y la gasolina gastada no vuelve
       let j = m.j[i]; while (r() < .4 && j.fuel > 0) { const a = j.fuel; j.fuel = Math.max(0, j.fuel - r() * 15); prueba(m.cur === i && j.fuel <= a, 'reinicio'); }
-      const t = Math.round((24 + r() * 9) * 100) / 100; if (j.fuel <= t) { T.seca(P); continue; } j.fuel -= t; const L0 = m.lider, b0 = L0 >= 0 ? m.j[L0].best : null, x = T.acaba(P, t, []); prueba(x.lider === (b0 == null || t < b0), 'líder'); prueba(m.lider < 0 || m.j[m.lider].best === Math.min(...m.j.map(q => q.best ?? 1e9)), 'el líder no tiene el mejor tiempo');
+      const t = Math.round((24 + r() * 9) * 100) / 100; if (j.fuel <= 0 && r() < .2) { T.seca(P); continue; } j.fuel = Math.max(0, j.fuel - t); const L0 = m.lider, b0 = L0 >= 0 ? m.j[L0].best : null, x = T.acaba(P, t, []); prueba(x.lider === (b0 == null || t < b0), 'líder'); prueba(m.lider < 0 || m.j[m.lider].best === Math.min(...m.j.map(q => q.best ?? 1e9)), 'el líder no tiene el mejor tiempo');
     }
     prueba(m.j.every((j, q) => j.fuel <= 0 || q === m.lider), 'acaba con retadores con gasolina'); prueba(m.j.every(j => j.salidas > 0), 'alguien no ha corrido'); const o = T.cierraMapa(P), antes = P.jug.reduce((a, j) => a + j.puntos, 0); T.cierraMapa(P); prueba(antes === P.jug.reduce((a, j) => a + j.puntos, 0), 'puntos dobles'); prueba(o.length === n, 'orden');
   }
