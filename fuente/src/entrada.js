@@ -1,5 +1,5 @@
 // Mandos: PS4/PS5, Xbox y parecidos, teclado y pantalla táctil. Deja en `ent` el volante y los pedales, y devuelve lo que se ha pulsado.
-export const ent = { steer: 0, gas: 0, brake: 0, digital: true, visto: false, sin: false, nombre: '', pad: null, m: null };
+export const ent = { steer: 0, gas: 0, brake: 0, digital: true, tope: .65, visto: false, sin: false, nombre: '', pad: null, m: null };
 export const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const cl = (x, a, b) => x < a ? a : x > b ? b : x, cola = [], teclas = {}, dedo = { x: 0, b: 0 };
 export const pon = e => cola.push(e);
@@ -36,7 +36,7 @@ if (typeof addEventListener !== 'undefined') {
 
 /** Volante táctil: a fondo a 54 px del centro; el freno suelta el gas. */
 export function tacto(vol, pomo, freno, primero) {
-  let id = null; const mueve = e => { const r = vol.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2; dedo.x = Math.abs(x) < 8 ? 0 : cl(Math.sign(x) * (Math.abs(x) - 8) / 38, -1, 1); pomo.style.transform = `translateX(${cl(x, -r.width * .34, r.width * .34)}px)`; vol.classList.add('on'); }, suelta = e => { if (e.pointerId !== id) return; id = null; dedo.x = 0; pomo.style.transform = ''; vol.classList.remove('on'); }, FIN = ['pointerup', 'pointercancel', 'lostpointercapture'];
+  let id = null; const mueve = e => { const r = vol.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2; dedo.x = Math.abs(x) < 8 ? 0 : cl(Math.sign(x) * (Math.abs(x) - 8) / (48 * ent.tope), -1, 1); pomo.style.transform = `translateX(${cl(x, -r.width * .34, r.width * .34)}px)`; vol.classList.add('on'); }, suelta = e => { if (e.pointerId !== id) return; id = null; dedo.x = 0; pomo.style.transform = ''; vol.classList.remove('on'); }, FIN = ['pointerup', 'pointercancel', 'lostpointercapture'];
   vol.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; vol.setPointerCapture(id); primero(); mueve(e); }); vol.addEventListener('pointermove', e => { if (e.pointerId === id) mueve(e); }); for (const ev of FIN) vol.addEventListener(ev, suelta);
   freno.addEventListener('pointerdown', e => { e.preventDefault(); freno.setPointerCapture(e.pointerId); dedo.b = 1; freno.classList.add('on'); }); for (const ev of FIN) freno.addEventListener(ev, () => { dedo.b = 0; freno.classList.remove('on'); });
 }
@@ -49,7 +49,7 @@ export function lee(dt) {
   if (L.length) { // manda el último que se haya tocado
     for (const q of L) { const t = traduce(q); if (activo(t) && (elegido < 0 || q.index !== elegido && !L.some(z => z.index === elegido && activo(traduce(z))))) elegido = q.index; if (q.index === elegido) { p = q; m = t; } } if (!m) { p = L[0]; m = traduce(p); }
     ent.pad = p; ent.m = m; ent.nombre = p.id; if (activo(m)) ent.visto = true;
-    const Z = .08, a = Math.abs(m.x); if (a > Z) { st = Math.sign(m.x) * Math.min(1, (a - Z) / (.80 - Z)); dig = false; } if (m.izq || m.der) { st = (m.der ? 1 : 0) - (m.izq ? 1 : 0); dig = true; }
+    const Z = .07, a = Math.abs(m.x); if (a > Z) { st = Math.sign(m.x) * Math.min(1, (a - Z) / (ent.tope - Z)); dig = false; } if (m.izq || m.der) { st = (m.der ? 1 : 0) - (m.izq ? 1 : 0); dig = true; }
     const pi = x => x < .06 ? 0 : Math.min(1, (x - .06) / .7), g = pi(m.gas), f = pi(m.freno); if (tactil && (g || f || a > Z)) gas = 0; gas = Math.max(gas, g); fr = Math.max(fr, f);
     const A = antes[p.index] ||= {}; for (const [b, s] of SUC) { const v = m[b] > .5; if (v && !A[b]) cola.push(s); A[b] = v; }
     // cruceta y palanca para los menús, con repetición al mantener

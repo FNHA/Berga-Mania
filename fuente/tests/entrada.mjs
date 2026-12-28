@@ -14,7 +14,7 @@ for (const [n, f] of Object.entries(casos)) {
   if (!/sin traducir/.test(n)) { da({ r2: .4 }); ok(E.ent.gas > .3 && E.ent.gas < .7, n + ': gas a medias'); }
   ok(da({ o: 1 }).join() === 'o', n + ': O reinicia'); ok(!da({ o: 1 }).length, n + ': O mantenido no repite'); da({}); ok(da({ equis: 1 }).join() === 'ok', n + ': equis'); ok(E.ent.gas === 0, n + ': la equis no acelera'); da({}); ok(da({ tr: 1 }).join() === 'triangulo', n + ': triángulo'); da({}); ok(da({ cu: 1 }).join() === 'cuadrado', n + ': cuadrado'); da({}); ok(da({ op: 1 }).join() === 'pausa', n + ': opciones'); da({});
   for (const [b, s] of [['ar', 'arriba'], ['ab', 'abajo'], ['iz', 'izq'], ['de', 'der']]) { ok(da({ [b]: 1 }).join() === s, n + ': cruceta ' + s); da({}); }
-  da({ x: -1 }); ok(E.ent.steer === -1, n + ': palanca a la izquierda'); da({ x: .5 }); ok(E.ent.steer > .52 && E.ent.steer < .65 && !E.ent.digital, n + ': palanca a medias'); da({ x: .05 }); ok(E.ent.steer === 0, n + ': zona muerta'); da({});
+  da({ x: -1 }); ok(E.ent.steer === -1, n + ': palanca a la izquierda'); da({ x: .5 }); ok(E.ent.steer > .68 && E.ent.steer < .8 && !E.ent.digital, n + ': palanca a medias'); da({ x: .05 }); ok(E.ent.steer === 0, n + ': zona muerta'); da({});
   let c = 0; for (let i = 0; i < 60; i++) c += da({ y: 1 }).filter(x => x === 'abajo').length; ok(c >= 5 && c <= 7, n + ': repetición en menús ' + c); da({});
 }
 // dos mandos: manda el que se toca

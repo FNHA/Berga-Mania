@@ -127,7 +127,6 @@ export function step(tr, c, inp, dt = DT) {
   if (topes.length && golpe0 > 6) c.landed = Math.max(c.landed, golpe0);
   if (!c.air) c.airT = 0;
   if (dot(c.u, n) < .75 || c.air) carroceria(tr, c, dt);
-  muros(tr, c, T, dt);
   // --- mover
   const wm = Math.hypot(c.w[0], c.w[1], c.w[2]); if (wm > 9) for (let i = 0; i < 3; i++) c.w[i] *= 9 / wm;
   for (let i = 0; i < 3; i++) c.p[i] += c.v[i] * dt;
@@ -178,31 +177,11 @@ function carroceria(tr, c, dt) {
   }
 }
 
-function muros(tr, c, T, dt) {
-  if (T.gap && !T.malla || Math.abs(T.d) < HALF - 2.9 || Math.abs(T.d) > HALF + .6) return;
-  const lim = HALF - .05;
-  for (let it = 0; it < 2; it++) for (const [x, z] of ESQ) {
-    const r = punto(c, x, -.1, z); pt[0] = c.p[0] + r[0]; pt[1] = c.p[1] + r[1]; pt[2] = c.p[2] + r[2]; const W = locate(tr, pt, c.i, c.W), pen = Math.abs(W.d) - lim;
-    if (pen <= 0 || pen > 2.6 || W.gap && !W.malla || W.h < (W.malla ? -2 : -.8) || W.h > (W.malla ? 7.5 : 2.6)) continue; // junto al salto hay una malla alta
-    const s = -Math.sign(W.d), m = [W.r[0] * s, W.r[1] * s, W.r[2] * s], vn = velEn(c, r, m);
-    if (!it) { const e = Math.min(pen, .5) * .25; for (let i = 0; i < 3; i++) c.p[i] += m[i] * e; }
-    if (vn < 0) {
-      if (W.malla && c.air) { c.raspa = 1; c.raspaLado = Math.sign(W.d); for (let i = 0; i < 3; i++) { c.v[i] -= m[i] * vn; c.w[i] *= .8; } continue; } // la malla cede: sujeta sin voltear el coche
-      // el muro se queda con toda la velocidad que llevas contra él, roza, y durante medio segundo sigue frenando
-      const j = -vn / masaInv(c, r, m); impulso(c, r, m[0] * j, m[1] * j, m[2] * j, P.giroGolpe);
-      const vt = dot(c.v, W.t), k = -Math.sign(vt) * Math.min(Math.abs(vt), P.roceGolpe * j); impulso(c, r, W.t[0] * k, W.t[1] * k, W.t[2] * k, P.giroGolpe);
-      if (!W.malla) c.e.paredT = E.paredT;
-      if (-vn > 1.2) c.hit = Math.max(c.hit, -vn);
-      c.raspa = 1; c.raspaLado = Math.sign(W.d);
-    }
-  }
-}
-
 function vigila(tr, c, inp, T, dt) {
   if (c.suelo === 4 && !T.loop && !T.gap && !T.rampa && Math.abs(c.d) < HALF - 1.5 && c.v[0] * T.t[0] + c.v[1] * T.t[1] + c.v[2] * T.t[2] > 12) { c.segT += dt; if (c.segT > .25) { c.segT = 0; c.seguro = { s: c.s, v: c.vel }; } }
   c.fuera = T.h < -4 || Math.abs(T.d) > HALF + 9 || c.p[1] < -4.3 ? c.fuera + dt : 0;
-  c.volcado = !c.air && c.suelo < 3 || dot(c.u, T.n) < .2 && T.h < 1.6 ? c.volcado + dt : 0;
-  c.parado = c.vel < 2.5 && c.t > 1.5 && inp.gas > .3 && !c.air ? c.parado + dt : 0; // solo para avisar: de un muro se sale dando marcha atrás
+  c.volcado = !c.air && c.suelo < 3 && (Math.abs(T.d) < HALF - 1 || c.vel < 8) || dot(c.u, T.n) < .2 && T.h < 1.6 ? c.volcado + dt : 0;
+  c.parado = c.vel < 2.5 && c.t > 1.5 && inp.gas > .3 && !c.air ? c.parado + dt : 0; // solo para avisar: si algo te frena en seco, se sale dando marcha atrás
   if (c.fuera > .3 || c.volcado > 1.3 || c.airT > 4.5) respawn(tr, c); // fuera de la pista o volcado: vuelve al último sitio seguro
 }
 export function respawn(tr, c) {
