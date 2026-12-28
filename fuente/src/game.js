@@ -25,6 +25,7 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b
 const cfg = Object.assign({ names: ['Jugador 1', 'Jugador 2'], fuel: 120, quality: 'auto' }, load('ca.cfg', null) || (o => o ? { names: o.names, fuel: o.fuel } : {})(load('ul.cfg', null)));
 const tr = buildTrack();
 // el récord vale solo para este circuito con esta física
+const VER = (document.querySelector('script[src*="juego."]')?.getAttribute('src').match(/juego\.([0-9a-f]{8})\.js/) || [])[1] || '';
 const FIRMA = 'ca.record.' + (() => { let h = 7; for (const c of JSON.stringify([LAYOUT, F.P])) h = (h * 31 + c.charCodeAt(0)) | 0; return (h >>> 0).toString(36); })();
 let record = load(FIRMA, null); // {t, name, ghost, cp}
 const rival = () => record || casa; // sin récord todavía, se corre contra el coche de la casa
@@ -122,6 +123,7 @@ function menu() {
   <button class="nav big" data-a="start">▶ CORRER</button>
   <div class="pie"><p class="sub">${record ? `🏆 Récord: <b>${fmt(record.t)} s</b> (${esc(record.name)})` : `Todavía no hay récord. La casa hace <b>${fmt(casa.t)} s</b>`}</p>
   <button class="nav" data-a="ayuda">🎮 Cómo se conduce</button></div>
+  ${VER ? `<p class="sub" id="ver" style="opacity:.55;font-size:12px">versión ${VER}</p>` : ''}
   ${sinMando ? '<p class="sub">Aquí dentro el navegador no deja usar el mando. En la página web sí se podrá.</p>' : ''}`);
 }
 function ayuda() {
@@ -268,6 +270,13 @@ $('#tx').addEventListener('click', () => { if (state === 'run') endAttempt('quit
 $('#tp').addEventListener('click', () => pause());
 document.addEventListener('contextmenu', e => e.preventDefault());
 
+// si hay una versión más nueva publicada, se carga sola (nunca en mitad de una vuelta)
+async function nueva() {
+  if (!VER || !/^https?:$/.test(location.protocol) || state === 'run' || state === 'count') return;
+  try { const v = (await (await fetch('version.json?' + Date.now(), { cache: 'no-store' })).json()).juego; if (!/^[0-9a-f]{8}$/.test(v) || v === VER || sessionStorage.getItem('ca.ver') === v || G || state !== 'menu') return; sessionStorage.setItem('ca.ver', v); const u = new URL(location.href); u.searchParams.set('v', v); location.replace(u); } catch { /* sin conexión o sin permiso: se sigue con esta */ }
+}
+setTimeout(nueva, 1500); setInterval(nueva, 60000);
+
 let padSeen = false, prevBtn = [], sinMando = false;
 function mando() { if (sinMando) return null; try { return [...(navigator.getGamepads?.() || [])].find(p => p && p.connected) || null; } catch { sinMando = true; if (state === 'menu') menu(); return null; } }
 addEventListener('gamepadconnected', () => { padSeen = true; popup('🎮 Mando conectado', '#8cff2e'); markFocus(); });
@@ -351,7 +360,7 @@ function vib(k, ms) {
 
 // ---------- cámara y dibujo ----------
 let snapCam = true, clock = 0;
-const cam = { d: new THREE.Vector3(0, 0, 1), u: new THREE.Vector3(0, 1, 0), dist: 6.3, lat: 0, roll: 0, mira: 0, mezcla: 1, p: new THREE.Vector3() };
+const cam = { d: new THREE.Vector3(0, 0, 1), u: new THREE.Vector3(0, 1, 0), dist: 6.3, lat: 0, roll: 0, mezcla: 1, p: new THREE.Vector3() };
 const P0 = new THREE.Vector3(), Q0 = new THREE.Quaternion(), ojo = new THREE.Vector3(), der = new THREE.Vector3(), tmp = new THREE.Vector3();
 const suave = (dt, k) => 1 - Math.exp(-dt * k);
 function render(dt, alfa = 1) {
@@ -370,14 +379,13 @@ function render(dt, alfa = 1) {
   }
   // hacia dónde mira: entre el morro y la trayectoria; en derrape manda la trayectoria y se ve el coche cruzado
   const vert = camera.aspect < 1, fw = tmp.set(0, 0, 1).applyQuaternion(Q0).clone(), aire = C.air ? 1 : 0, up = aire ? new THREE.Vector3(0, 1, 0).applyQuaternion(Q0).multiplyScalar(.45).add(new THREE.Vector3(0, .55, 0)).normalize() : n;
-  const w = C.vel < 6 ? 0 : aire ? .85 : lerp(.3, .78, C.dr); if (w) { const vd = v.clone().normalize(); if (vd.dot(fw) > .2) fw.lerp(vd, w).normalize(); }
+  const w = C.vel < 6 ? 0 : aire ? .85 : lerp(0, .78, C.dr); if (w) { const vd = v.clone().normalize(); if (vd.dot(fw) > .2) fw.lerp(vd, w).normalize(); }
   der.crossVectors(fw, up).normalize();
-  if (!aire) { cam.mira += (clamp(C.giro * .055, -.075, .075) - cam.mira) * suave(dt, 5); fw.addScaledVector(der, cam.mira).normalize(); }
   if (snapCam) { cam.d.copy(fw); cam.u.copy(up); cam.dist = 6.3; cam.lat = 0; } else { cam.d.lerp(fw, suave(dt, q.loop ? 16 : lerp(9, 13, sp))).normalize(); cam.u.lerp(up, suave(dt, aire ? 2.2 : q.loop ? 14 : 7)).normalize(); }
   const obj = (vert ? 9.6 : 6.1) + clamp(acel * .022, -.55, .8) + turbo * .9; cam.dist += (obj - cam.dist) * suave(dt, 4);
   // punto de apoyo sin los botes de la suspensión
   const base = P0.clone(); if (!aire) base.addScaledVector(n, -(C.h - HC) * .8);
-  cam.lat += ((aire ? 0 : clamp(C.giro * C.vel * .0007, -.045, .045)) - cam.lat) * suave(dt, 4);
+  cam.lat += ((aire ? 0 : clamp(C.giro * C.vel * .0004, -.025, .025)) - cam.lat) * suave(dt, 4);
   sacude.a = Math.max(0, sacude.a - dt * 2.6); sacude.t += dt; const sa = sacude.a * sacude.a * .22 + sp * sp * .006 + turbo * .02, st = sacude.t;
   if (state === 'ready' || state === 'end') {
     const a = clock * .32 + 2.4, f0 = tmp.set(0, 0, 1).applyQuaternion(Q0).clone(), d0 = new THREE.Vector3().crossVectors(f0, n), R = vert ? 9.5 : 6.4;

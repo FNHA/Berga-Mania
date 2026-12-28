@@ -83,6 +83,12 @@ function buildRoad(scene, tr) {
   });
   const metal = std({ color: 0x39404d, roughness: .45, metalness: .8 });
   scene.add(ribbon(tr, [-HALF - 1, -1.3], [HALF + 1, -1.3], metal));
+  // malla alta a los lados del salto: para el coche si va torcido
+  const red = canvasTex(128, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = '#cfd8e6'; g.lineWidth = 7; g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke(); g.fillStyle = '#ffb21a'; g.fillRect(0, 0, 10, h); }), redM = new THREE.MeshBasicMaterial({ map: red, transparent: true, opacity: .5, side: THREE.DoubleSide, depthWrite: false }); red.repeat.set(5, 1);
+  for (const s of [-1, 1]) for (const [a, b, m] of [[1.1, 7.6, redM], [7.5, 7.75, metal]]) {
+    const pos = [], uv = [], idx = []; let k = 0; tr.pts.forEach((q, i) => { if (!q.malla) return; const w = tr.pts[(i + 1) % tr.N]; for (const [r, y, u, v] of [[q, a, 0, q.s], [q, b, 1, q.s], [w, a, 0, q.s + q.len], [w, b, 1, q.s + q.len]]) { const x = s * (HALF + .33); pos.push(r.p[0] + r.r[0] * x + r.up[0] * y, r.p[1] + r.r[1] * x + r.up[1] * y, r.p[2] + r.r[2] * x + r.up[2] * y); uv.push(u, v / 1.5); } idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); k += 4; });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); scene.add(new THREE.Mesh(g, m));
+  }
   for (const s of [-1, 1]) {
     scene.add(ribbon(tr, [s * (HALF + 1), -1.3], [s * (HALF + .7), .15], metal));
     const kerb = canvasTex(64, 128, g => { g.fillStyle = '#d8232a'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#f4f4f4'; g.fillRect(0, 64, 64, 64); });

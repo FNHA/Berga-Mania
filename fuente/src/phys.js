@@ -3,7 +3,7 @@
 import { locate, sampleAt, dot, cross, norm, HALF as ANCHO } from './track.js';
 export const DT = 1 / 240, G = 25;
 export const P = {
-  ver: 5,                                       // cambia con las tablas de abajo: un récord solo vale para su física
+  ver: 7,                                       // cambia con las tablas de abajo: un récord solo vale para su física
   a: 1.4, via: .94, hc: .46,                    // eje a centro, media vía, altura del centro de masas
   Ix: 1.7, Iy: 1.75, Iz: .5,                    // inercias (cabeceo, guiñada, balanceo) por unidad de masa
   k: 105, k3: 5200, cb: 6.5, cr: 9.5, tope: .15, // muelle, dureza progresiva, amortiguación al hundir y al extender, recorrido
@@ -179,24 +179,25 @@ function conduce(tr, c, inp, T, dt) {
   c.dr += (c.drOn - c.dr) * Math.min(1, dt * (c.drOn ? 16 : 6));
   // --- neumáticos traseros
   const vq = Math.max(va, 9), vrR = vr - wr * a, vrF = vr + wr * a, alR = Math.atan2(vrR, vq), xR = Math.abs(alR) / P.pico;
-  const gR = lerp(curvaAg(xR, P.desliza), Math.min(1, xR * .9) * P.desliza2 * (inp.brake > .25 ? .82 : 1), c.dr), FR = -Math.sign(alR) * mu * uR * gR * (T.loop ? 2 : 1);
+  const gR = lerp(curvaAg(xR, P.desliza), Math.min(1, xR * .9) * P.desliza2 * (inp.brake > .25 ? .82 : 1), c.dr); let FR = -Math.sign(alR) * mu * uR * gR * (T.loop ? 2 : 1); // (abajo se reparte con el volante suelto)
   // --- neumáticos delanteros: el volante pide una fuerza lateral, siempre dentro de lo que el agarre da
   const cap = (T.loop ? 2 : 1) * mu * Math.min(uF, uR * P.sub), capT = Math.min(2 * cap, Math.max(P.giroMax * Math.max(va, 2), 3)); c.amax = capT;
   const reversa = vf < -.5 ? -1 : 1;
   let lat = st * capT;
-  // con el volante suelto el coche conserva su rumbo: nada lo alinea con la pista; las ruedas solo aguantan la caída del peralte
-  if (Math.abs(st) < .12 && vf > 12 && !c.drOn && !T.loop) lat += G * D[1] * .6;
-  if (T.rampa) c.drOn = 0;
   if (T.loop && vf > 12) {
     const psi = Math.atan2(dot(c.v, T.r), dot(c.v, T.t)); lat = clamp(v * v * T.kr + v * 5 * (clamp(st * .16 - T.d * .012, -.2, .2) - psi) + G * D[1] * .35, -90, 90); c.drOn = 0;
   }
   let FF = lat / 2, limF = T.loop ? 60 : mu * uF;
+  // con el volante suelto el morro se queda donde está: las cuatro ruedas empujan por igual, quitan el resbalón lateral y aguantan el peralte, sin girar el coche
+  const suelto = T.loop || va < 6 ? 0 : clamp(1 - Math.abs(st) / .15, 0, 1) * (1 - c.dr);
+  if (suelto > 0) { const X = clamp(-vr * 24 + G * D[1], -2 * cap, 2 * cap) / 2; FF = lerp(FF, X, suelto); FR = lerp(FR, X, suelto); }
   const wObj = (FF + FR) / Math.max(v, 6);
   if (c.dr > .02) {
     const cruce = -beta * c.drS, dentro = clamp(st * c.drS, -1, 1), bM = lerp(P.bMax0, P.bMax1, clamp((v - 30) / 60, 0, 1)) * (inp.brake > .25 ? 1.12 : 1);
     // sin tocar nada el derrape sigue y se cierra poco a poco; hacia dentro cierra más la curva (y cuesta velocidad); contravolante lo corta
     const pide = dentro > .05 ? bM * Math.pow(dentro, .75) : 0; if (c.drT < .05) c.bT = pide;
     c.bT = dentro < -.05 ? 0 : pide >= (c.bT || 0) ? pide : pide + (c.bT - pide) * Math.exp(-dt / (dentro > .15 ? .15 : P.sostiene));
+    if (Math.abs(dentro) <= .05) c.bT = Math.min(c.bT, Math.max(0, cruce) + .05); // al soltar se queda con el ángulo que lleva, no con el que pedía
     const bObj = c.bT, aL = (FF * 0 + FR + limF * .95 * c.drS * Math.max(.25, dentro)) / Math.max(v, 8);
     // giro que lleva el ángulo de derrape hacia el que pide el volante
     const w = dot2(c, D, dt, v) + c.drS * clamp(P.kB * (bObj - cruce), -3.4, 3), M = P.kW * (w - wr);
@@ -204,7 +205,7 @@ function conduce(tr, c, inp, T, dt) {
     FF = lerp(FF, FD, c.dr); par2(c, n, clamp(M - (FF * a - FR * a) / P.Iy, -P.par, P.par) * c.dr * dt);
   }
   if (c.dr < .98 && va >= 6) {
-    c.wd = (c.wd ?? 0) + (lat / Math.max(v, 6) - (c.wd ?? 0)) * Math.min(1, dt / P.tauG);
+    c.wd = (c.wd ?? 0) + (lat / Math.max(v, 6) - (c.wd ?? 0)) * Math.min(1, dt / lerp(P.tauG, .012, suelto));
     par2(c, n, clamp((c.wd - wr) * P.kG, -P.parG, P.parG) * (1 - c.dr) * Math.min(1, (va - 6) / 8) * dt);
   } else c.wd = wr;
   if (c.dr < .02 && va < 14) { // a baja velocidad manda la dirección, no el deslizamiento
@@ -252,15 +253,16 @@ function carroceria(tr, c, dt) {
 }
 
 function muros(tr, c, T, dt) {
-  if (T.gap || Math.abs(T.d) < HALF - 2.9 || Math.abs(T.d) > HALF + .6) return;
+  if (T.gap && !T.malla || Math.abs(T.d) < HALF - 2.9 || Math.abs(T.d) > HALF + .6) return;
   const lim = HALF - .05;
   for (let it = 0; it < 2; it++) for (const [x, z] of ESQ) {
     const r = punto(c, x, -.1, z), W = locate(tr, [c.p[0] + r[0], c.p[1] + r[1], c.p[2] + r[2]], c.i), pen = Math.abs(W.d) - lim;
-    if (pen <= 0 || pen > 2.6 || W.gap || W.h < -.8 || W.h > 2.6) continue;
+    if (pen <= 0 || pen > 2.6 || W.gap && !W.malla || W.h < (W.malla ? -2 : -.8) || W.h > (W.malla ? 7.5 : 2.6)) continue; // junto al salto hay una malla alta
     const s = -Math.sign(W.d), m = [W.r[0] * s, W.r[1] * s, W.r[2] * s], vn = velEn(c, r, m);
     if (!it) { const e = Math.min(pen, .5) * .25; for (let i = 0; i < 3; i++) c.p[i] += m[i] * e; }
     if (vn < 0) {
-      const j = -(1 + (vn < -3 ? P.rebote : 0)) * vn / masaInv(c, r, m); impulso(c, r, m[0] * j, m[1] * j, m[2] * j);
+      const red = W.malla && c.air, j = -(1 + (vn < -3 ? P.rebote : 0)) * vn / (red ? 1 : masaInv(c, r, m));
+      if (red) for (let i = 0; i < 3; i++) { c.v[i] += m[i] * j; c.w[i] *= .8; } else impulso(c, r, m[0] * j, m[1] * j, m[2] * j); // la malla cede: frena sin voltear el coche
       // rozar cuesta poco, chocar mucho: la pérdida crece con el cuadrado de la velocidad contra el muro y se cobra una vez por golpe
       const vt = dot(c.v, W.t), av = Math.abs(vt); if (c.muroT <= 0) { c.muroV = 0; c.muroTope = av * P.golpeMax; }
       const debe = Math.min(c.muroTope, vn * vn * P.golpe2 - vn * P.golpe1), nuevo = -vn > 2 ? Math.max(0, debe - c.muroV) : 0; c.muroV = Math.max(c.muroV, -vn > 2 ? debe : 0);

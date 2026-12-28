@@ -43,7 +43,7 @@ function recorre(layout, y0) {
       const o = (k === 'S' ? b : {}) || {}, dy = k === 'S' ? (o.dy || 0) : b, L = Math.max(3, a), R0 = layout[idx - 1], joroba = k === 'G' ? (2 * R0[2] / R0[1] - dy / L) * L / Math.PI : 0, n = Math.max(2, Math.round(L / STEP)), p0 = p, f = fwd(yaw);
       for (let i = 0; i < n; i++) {
         const t = i / n, h = k === 'R' ? dy * t * t : k === 'L' ? dy * (2 * t - t * t) : k === 'G' ? dy * t + Math.sin(Math.PI * t) * joroba : dy * sm5(t);
-        push(add(add(p0, f, L * t), [0, 1, 0], h), { gap: k === 'G' ? 1 : 0, boost: o.turbo || 0, rampa: k === 'R' || k === 'L' ? 1 : 0 });
+        push(add(add(p0, f, L * t), [0, 1, 0], h), { gap: k === 'G' ? 1 : 0, boost: o.turbo || 0, rampa: k === 'R' || k === 'L' ? 1 : 0, malla: k === 'G' || k === 'L' && L * t < 84 || k === 'R' && t > .7 ? 1 : 0 });
       }
       p = add(add(p0, f, L), [0, 1, 0], dy);
     } else if (k === 'C') {
@@ -114,7 +114,7 @@ export function sampleAt(tr, s) {
 function marco(tr, i, k) {
   const a = tr.pts[i], b = tr.pts[(i + 1) % tr.N], l = (x, y) => x + (y - x) * k;
   const t = norm(mix(a.t, b.t, k)); let up = mix(a.up, b.up, k); up = norm(add(up, t, -dot(up, t)));
-  return { i, k, s: a.s + a.len * k, p: hermite(a, b, k), t, up, n: up, r: cross(t, up), d: 0, h: 0, kr: l(a.kr, b.kr), ku: l(a.ku, b.ku), tw: l(a.tw, b.tw), gap: a.gap, boost: a.boost, loop: a.loop, rampa: a.rampa };
+  return { i, k, s: a.s + a.len * k, p: hermite(a, b, k), t, up, n: up, r: cross(t, up), d: 0, h: 0, kr: l(a.kr, b.kr), ku: l(a.ku, b.ku), tw: l(a.tw, b.tw), gap: a.gap, boost: a.boost, loop: a.loop, rampa: a.rampa , malla: a.malla};
 }
 // coordenadas de un punto respecto al circuito, buscando cerca del tramo i0: d = lateral (+ derecha), h = altura, n = normal del suelo
 export function locate(tr, P, i0) {
