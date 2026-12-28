@@ -128,8 +128,9 @@ function menu() {
 }
 function ayuda() {
   panel(`<h2 style="font-size:28px">Cómo se conduce</h2>
-  <ul class="lista"><li><b>Derrapar:</b> en las curvas cerradas, gira y da un toque corto de freno <b>sin soltar el gas</b>. El derrape se mantiene solo: si giras más, la curva se cierra, pero pierdes velocidad.</li>
-  <li><b>Salir del derrape:</b> da un golpe de volante hacia el otro lado. Si no tocas nada, se va cerrando poco a poco.</li>
+  <ul class="lista"><li><b>Derrapar:</b> en las curvas cerradas, gira y da un toque corto de freno <b>sin soltar el gas</b>. El derrape dura mientras sigas girando: cuanto más giras, más cierra la curva y más velocidad pierdes.</li>
+  <li><b>Frenar:</b> mantén el freno. Frena a tope, también girando, y no se queda derrapando.</li>
+  <li><b>Salir del derrape:</b> suelta el volante y recupera agarre, o da un golpe hacia el otro lado para salir antes.</li>
   <li><b>Muros:</b> rozarlos cuesta un poco; chocar de frente, mucho.</li>
   <li><b>Al soltar el volante:</b> el coche sigue recto hacia donde apunta. Nada lo endereza por ti.</li>
   <li><b>En el aire:</b> el coche sigue girando como despegó. Un toque de freno lo deja quieto para caer plano.</li></ul>
@@ -167,7 +168,7 @@ function ready() {
   panel(`<p class="sub">${G.players.length > 1 ? 'Pasa el mando a' : 'Al volante'}</p><h2 style="color:${p.color}">${esc(p.name)}</h2>
   <p>⛽ Te quedan <b>${p.fuel.toFixed(1)} s</b> de gasolina</p>
   <p class="sub">${lead ? `A batir: <b>${fmt(lead.best)} s</b> de ${esc(lead.name)}` : record ? `Récord: <b>${fmt(record.t)} s</b> de ${esc(record.name)}` : `Nadie ha marcado tiempo todavía. El coche transparente es el de la casa: <b>${fmt(casa.t)} s</b>`}</p>
-  ${p.tries ? '' : `<p class="truco">En las curvas con flechas amarillas, gira y da un toque corto de ${touch ? 'FRENO' : padSeen ? 'L2' : '↓'} para derrapar, sin soltar el gas. Contravolante para salir.</p>`}
+  ${p.tries ? '' : `<p class="truco">En las curvas con flechas amarillas, gira y da un toque corto de ${touch ? 'FRENO' : padSeen ? 'L2' : '↓'} para derrapar, sin soltar el gas. Si lo mantienes, frena.</p>`}
   <button class="nav big" data-a="go">${padSeen ? '✕ ' : ''}SALIR</button>`);
 }
 function countdown(t = 3) {
@@ -284,7 +285,7 @@ function readInput() {
   let steer = (keys.ArrowRight || keys.KeyD || 0) - (keys.ArrowLeft || keys.KeyA || 0), dig = true;
   if (tch.x) steer = tch.x;
   let gas = keys.ArrowUp || keys.KeyW ? 1 : 0, brake = keys.ArrowDown || keys.KeyS || keys.Space || tch.b ? 1 : 0;
-  if (touch) gas = tch.b && C.vel < 4 ? 0 : 1;
+  if (touch) gas = tch.b && (C.vel < 4 || C.frenoD > .28) ? 0 : 1;
   const pad = mando();
   if (pad) {
     padSeen = true;

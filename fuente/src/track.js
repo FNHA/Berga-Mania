@@ -127,7 +127,7 @@ export function locate(tr, P, i0) {
     if (g0 < 0) { i = (i - 1 + N) % N; if (it > 40) break; continue; }
     break;
   }
-  const q = marco(tr, i, clamp(g0 / ((g0 - g1) || 1), 0, 1));
+  const k = g0 / ((g0 - g1) || 1), q = marco(tr, i, k >= 0 ? Math.min(k, 1) : 0); // muy lejos de la pista puede no haber tramo exacto: vale el último mirado
   const dx = P[0] - q.p[0], dy = P[1] - q.p[1], dz = P[2] - q.p[2];
   q.d = dx * q.r[0] + dy * q.r[1] + dz * q.r[2]; q.h = dx * q.up[0] + dy * q.up[1] + dz * q.up[2];
   const e = -q.d * q.tw / Math.max(.4, 1 - q.kr * q.d);

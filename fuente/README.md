@@ -21,4 +21,4 @@ El comportamiento busca el de los juegos arcade de contrarreloj, sobre todo los 
 - Volante: de recto a fondo en 0,05 s, https://www.trackmania.wiki/wiki/Turning_Rate. Al soltarlo se conserva el rumbo (`node tests/rumbo.mjs`).
 - Freno, agarre lateral según la velocidad y gravedad: https://github.com/ToothyDev/TrackManiaMaker (`data/physics/Stadium.json`, medido de repeticiones).
 - Cambios de marcha: https://sessiom.github.io/TrackmaniaSkills/
-- Derrape y vuelo: descripciones de jugadores (sigue con el ángulo que llevaba y se cierra poco a poco, girar más lo cierra, contravolante para salir, freno en el aire para parar el giro). Sin cifras publicadas: ajustado con `lab/tm.mjs`.
+- Derrape y vuelo: descripciones de jugadores (un toque lo inicia, girar más lo cierra, contravolante para salir, freno en el aire para parar el giro). Sin cifras publicadas: ajustado con `lab/tm.mjs`. A petición de Fernando, mantener el freno solo frena (`node tests/freno.mjs`) y el derrape acaba al soltar el volante.

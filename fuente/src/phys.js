@@ -3,7 +3,7 @@
 import { locate, sampleAt, dot, cross, norm, HALF as ANCHO } from './track.js';
 export const DT = 1 / 240, G = 25;
 export const P = {
-  ver: 7,                                       // cambia con las tablas de abajo: un récord solo vale para su física
+  ver: 8,                                       // cambia con las tablas de abajo: un récord solo vale para su física
   a: 1.4, via: .94, hc: .46,                    // eje a centro, media vía, altura del centro de masas
   Ix: 1.7, Iy: 1.75, Iz: .5,                    // inercias (cabeceo, guiñada, balanceo) por unidad de masa
   k: 105, k3: 5200, cb: 6.5, cr: 9.5, tope: .15, // muelle, dureza progresiva, amortiguación al hundir y al extender, recorrido
@@ -13,7 +13,7 @@ export const P = {
   sub: .97,                                     // reserva del eje delantero: el coche nunca se cruza solo
   vtope: 88, turbo: 29, turboT: .5, retiene: 5,
   tauG: .06, kG: 45, parG: 40,               // respuesta de la guiñada en agarre
-  bMax0: .66, bMax1: .43, kB: 6.5, kW: 15, par: 11, alivio: .85, sostiene: 1, // derrape: ángulo a 30 y a 90 m/s, rapidez del ángulo y de la guiñada, ayuda máxima
+  bMax0: .66, bMax1: .43, kB: 6.5, kW: 15, par: 11, alivio: .85, sostiene: 1, toque: .28, // derrape: ángulo a 30 y a 90 m/s, rapidez del ángulo y de la guiñada, ayuda máxima
   rebote: .18, roceMuro: 1, golpe1: .2, golpe2: .08, golpeMax: .62,
   giraVol: 20,       // rapidez del volante con botones y con palanca
   adhesion: 9, aireAyuda: 1.6,
@@ -160,15 +160,17 @@ function conduce(tr, c, inp, T, dt) {
   // --- motor y frenos
   let ax = 0;
   if (inp.gas > 0) ax += inp.gas * empuje(v) * (c.cambio > 0 ? .6 : 1);
-  if (inp.brake > 0) ax += vf > 1.5 ? -inp.brake * (c.dr > .5 ? 20 : frenada(v)) : vf > -13 ? -inp.brake * 16 : 0;
+  // el freno frena siempre con toda su fuerza mientras se pisa; girando entra en 0,15 s, para que un toque corto cueste poco
+  const pisa = inp.brake > .25, gira = Math.abs(st) > .3; c.frenoD = pisa ? (c.frenoD || 0) + dt : 0; c.neutro = !pisa && Math.abs(st) < .1 ? (c.neutro || 0) + dt : 0; c.finDr = Math.max(0, (c.finDr || 0) - dt);
+  if (inp.brake > 0) ax += vf > 1.5 ? -inp.brake * frenada(v) * (gira ? lerp(.4, 1, Math.min(1, c.frenoD / .15)) : 1) : vf > -13 ? -inp.brake * 16 : 0;
   if (!inp.gas && !inp.brake) ax -= clamp(vf, -1, 1) * P.retiene;
   if (c.boostT > 0) { c.boostT -= dt; if (v < P.vtope) ax += P.turbo; }
   if (v > 121) ax -= (v - 121) * .8;
   // --- derrape: se provoca frenando con el volante girado (o al caer cruzado) y se gobierna con el volante
   const beta = va > 3 || v > 6 ? Math.atan2(vr, vf) : 0; c.beta = beta;
   if (!c.drOn && vf > 0 && c.suelo >= 3 && !T.loop) {
-    if (inp.brake > .25 && Math.abs(st) > .3 && v > 24) { c.drOn = 1; c.drS = Math.sign(st); c.drT = 0; c.drPico = 0; }
-    else if (Math.abs(beta) > .24 && v > 20 && c.muroT <= 0) { c.drOn = 1; c.drS = -Math.sign(beta); c.drT = 0; c.drPico = Math.abs(beta); }
+    if (pisa && c.frenoD < .12 && gira && v > 24) { c.drOn = 1; c.drS = Math.sign(st); c.drT = 0; c.drPico = 0; }
+    else if (Math.abs(beta) > .24 && v > 20 && c.muroT <= 0 && !c.finDr && !pisa) { c.drOn = 1; c.drS = -Math.sign(beta); c.drT = 0; c.drPico = Math.abs(beta); }
   }
   c.frenoT = inp.brake > .25 ? .4 : Math.max(0, (c.frenoT || 0) - dt);
   if (c.drOn) {
@@ -176,7 +178,9 @@ function conduce(tr, c, inp, T, dt) {
     if (dentro < -.25 && cruce < .08) { if (c.frenoT > 0 && v > 24) { c.drS = -c.drS; c.drT = 0; c.drPico = 0; } else c.drOn = 0; }
     else if (v < 16 || vf < 0 || (c.drT > .22 && cruce < .055 && inp.brake < .25) || (c.drT > .5 && c.drPico < .08)) c.drOn = 0;
   }
-  c.dr += (c.drOn - c.dr) * Math.min(1, dt * (c.drOn ? 16 : 6));
+  // freno mantenido: deja de derrapar y frena. Volante suelto: recupera agarre y sigue hacia donde apunta el morro
+  if (c.drOn && (c.frenoD > P.toque || c.neutro > .06)) { c.drOn = 0; c.finDr = .8; }
+  c.dr += (c.drOn - c.dr) * Math.min(1, dt * (c.drOn ? 16 : 10));
   // --- neumáticos traseros
   const vq = Math.max(va, 9), vrR = vr - wr * a, vrF = vr + wr * a, alR = Math.atan2(vrR, vq), xR = Math.abs(alR) / P.pico;
   const gR = lerp(curvaAg(xR, P.desliza), Math.min(1, xR * .9) * P.desliza2 * (inp.brake > .25 ? .82 : 1), c.dr); let FR = -Math.sign(alR) * mu * uR * gR * (T.loop ? 2 : 1); // (abajo se reparte con el volante suelto)
@@ -189,11 +193,12 @@ function conduce(tr, c, inp, T, dt) {
   }
   let FF = lat / 2, limF = T.loop ? 60 : mu * uF;
   // con el volante suelto el morro se queda donde está: las cuatro ruedas empujan por igual, quitan el resbalón lateral y aguantan el peralte, sin girar el coche
-  const suelto = T.loop || va < 6 ? 0 : clamp(1 - Math.abs(st) / .15, 0, 1) * (1 - c.dr);
+  // lo mismo al frenar girando o al salir de un derrape: la trayectoria va hacia el morro, y el morro gira menos cuanto más cruzado está
+  const recupera = !c.drOn && (pisa && gira || c.finDr > 0) ? 1 : 0, cruzado = clamp((Math.abs(beta) - .07) / .12, 0, 1), suelto = T.loop || va < 6 ? 0 : Math.max(recupera * Math.max(cruzado, .35), clamp(1 - Math.abs(st) / .15, 0, 1)) * (1 - c.dr);
   if (suelto > 0) { const X = clamp(-vr * 24 + G * D[1], -2 * cap, 2 * cap) / 2; FF = lerp(FF, X, suelto); FR = lerp(FR, X, suelto); }
   const wObj = (FF + FR) / Math.max(v, 6);
   if (c.dr > .02) {
-    const cruce = -beta * c.drS, dentro = clamp(st * c.drS, -1, 1), bM = lerp(P.bMax0, P.bMax1, clamp((v - 30) / 60, 0, 1)) * (inp.brake > .25 ? 1.12 : 1);
+    const cruce = -beta * c.drS, dentro = clamp(st * c.drS, -1, 1), bM = lerp(P.bMax0, P.bMax1, clamp((v - 30) / 60, 0, 1)) * (pisa ? .4 : 1);
     // sin tocar nada el derrape sigue y se cierra poco a poco; hacia dentro cierra más la curva (y cuesta velocidad); contravolante lo corta
     const pide = dentro > .05 ? bM * Math.pow(dentro, .75) : 0; if (c.drT < .05) c.bT = pide;
     c.bT = dentro < -.05 ? 0 : pide >= (c.bT || 0) ? pide : pide + (c.bT - pide) * Math.exp(-dt / (dentro > .15 ? .15 : P.sostiene));
@@ -205,7 +210,7 @@ function conduce(tr, c, inp, T, dt) {
     FF = lerp(FF, FD, c.dr); par2(c, n, clamp(M - (FF * a - FR * a) / P.Iy, -P.par, P.par) * c.dr * dt);
   }
   if (c.dr < .98 && va >= 6) {
-    c.wd = (c.wd ?? 0) + (lat / Math.max(v, 6) - (c.wd ?? 0)) * Math.min(1, dt / lerp(P.tauG, .012, suelto));
+    c.wd = (c.wd ?? 0) + (lat / Math.max(v, 6) * (1 - .85 * recupera * cruzado * (st * beta < 0 ? 1 : 0)) - (c.wd ?? 0)) * Math.min(1, dt / lerp(P.tauG, .012, suelto));
     par2(c, n, clamp((c.wd - wr) * P.kG, -P.parG, P.parG) * (1 - c.dr) * Math.min(1, (va - 6) / 8) * dt);
   } else c.wd = wr;
   if (c.dr < .02 && va < 14) { // a baja velocidad manda la dirección, no el deslizamiento
