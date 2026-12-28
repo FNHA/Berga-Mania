@@ -1,4 +1,6 @@
-# Carreritas
+# Berga-Mania
+
+Antes se llamaba Carreritas; el repositorio y la dirección conservan ese nombre.
 
 Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cortos (20 a 35 s), al azar y construidos a la vista, o 12 circuitos fijos. Cada piloto tiene un depósito por mapa: quien va primero descansa y los demás gastan gasolina para batirle.
 

@@ -79,7 +79,7 @@ function previa() { clearTimeout(tPrevia); if (cfg.modo !== 'fijos') return; tPr
 const guardada = () => { const g = load('ca.partida', null); return g && g.v === 1 && g.fis === F.P.ver && Date.now() - g.cuando < 12 * 36e5 && g.P?.m && !g.P.m.cerrado ? g : null; };
 function menu() {
   flujo++; state = 'menu'; P = null; hud(false); obraVer(false); paused = false; fin = null; U.uObra.value = 1e9; U.uSombraK.value = 1; const g = guardada(); demo();
-  panel(`<div><h1>CARRE<b>RITAS</b></h1><p class="sub">Un solo mando y un depósito para cada uno. Quien va ganando descansa; los demás gastan gasolina para batirle.</p><p class="sub" id="turn">📱↻ Gira el móvil para jugar en horizontal</p>
+  panel(`<div><h1>BERGA<b>-MANIA</b></h1><p class="sub">Un solo mando y un depósito para cada uno. Quien va ganando descansa; los demás gastan gasolina para batirle.</p><p class="sub" id="turn">📱↻ Gira el móvil para jugar en horizontal</p>
   ${bot('start', '▶ CORRER', 1)}${g ? bot('sigue', `↩ Seguir la partida (mapa ${g.P.n} de ${g.P.mapas})`) : ''}</div><div>${fila('jug')}${fila('maps')}${fila('modo')}${fila('sitio')}${fila('fuel')}${fila('cal')}</div>
   <div><div class="dosb">${bot('nombres', '✎ Nombres')}${bot('ayuda', '🎮 Mando y reglas')}${document.fullscreenEnabled && !document.fullscreenElement ? bot('pantalla', '⛶ Pantalla completa') : ''}</div>
   <p class="mini">${VER ? 'versión ' + VER : ''}${ent.sin ? ' · Aquí dentro el navegador no deja usar el mando; en la página web sí.' : ''}</p></div>`, 'ini');

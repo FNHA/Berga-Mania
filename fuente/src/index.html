@@ -1,6 +1,6 @@
 <!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Carreritas</title>
+<title>Berga-Mania</title>
 <link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0b1020">
 <meta name="claude:search" content="Juego de coches 3D por turnos con un solo mando: contrarreloj en mapas cortos que se construyen solos a la vista, con curvas peraltadas, saltos, loopings y turbos en desierto, valle, costa y noche. Cada piloto tiene un depósito de gasolina y gana la vuelta más rápida. De 1 a 16 jugadores, con mando, teclado o pantalla táctil.">
 <style>
@@ -59,7 +59,8 @@ table{width:100%;border-collapse:collapse;margin-top:.5em;font-size:max(14px,cal
 @media (pointer:coarse){#vel{right:max(204px,calc(env(safe-area-inset-right) + 194px));bottom:18px;width:12.5em;padding:.3em 1.1em .5em}#kmh{font-size:4.2em}#rpm{display:none}}
 @media (pointer:coarse) and (max-height:520px){#izq{width:19em}#quien>div{font-size:2em}.tf>div{font-size:1.5em;line-height:1.15}.tf{padding:.15em .8em .4em;margin-top:.2em}.tf u{height:.6em}#dcha{width:17em}#meds{display:none}.ini .card{width:100%;display:grid;grid-template-columns:1fr 1.08fr;grid-template-rows:auto auto;gap:0 26px;align-content:center}.ini .card>div:nth-child(2){grid-column:2;grid-row:1/3}h1{font-size:62px}.fila{padding-top:2px;padding-bottom:2px;font-size:16px}.fila>b{min-width:5.6em}.ini .dosb .nav{font-size:15px;padding:8px 4px}#pop{top:36%;font-size:4.4em}.lado .card{padding-top:8px;padding-bottom:8px}.podio{display:none}}
 #turn{display:none}
-@media (orientation:portrait){:root{--u:clamp(9.5px,1.15vh,18px)}#over,#over.lado,#over.ini{align-items:flex-end;justify-content:center;padding:12px 12px 4vh;background:linear-gradient(0deg,rgba(6,9,22,.9),rgba(6,9,22,.35) 60%,transparent)}.lado .card,.ini .card,.card{width:100%}#rivalt,#meds{display:none}#centro{top:24em}#izq{width:52vw}#dcha{width:40vw}#dcha{right:8px}#izq{left:12px}#pop{top:38%}}
+h1{white-space:nowrap}
+@media (orientation:portrait){h1{font-size:min(calc(var(--u)*8.6),19vw)}:root{--u:clamp(9.5px,1.15vh,18px)}#over,#over.lado,#over.ini{align-items:flex-end;justify-content:center;padding:12px 12px 4vh;background:linear-gradient(0deg,rgba(6,9,22,.9),rgba(6,9,22,.35) 60%,transparent)}.lado .card,.ini .card,.card{width:100%}#rivalt,#meds{display:none}#centro{top:24em}#izq{width:52vw}#dcha{width:40vw}#dcha{right:8px}#izq{left:12px}#pop{top:38%}}
 @media (orientation:portrait) and (pointer:coarse){#turn{display:block}#vol{width:52vw;bottom:34px}#tb{width:96px;height:96px;bottom:36px}#tx{right:16px;bottom:148px}#tp{right:80px;bottom:148px}#vel{right:16px;bottom:210px}}
 #diag{position:fixed;left:6px;top:46%;z-index:9;font:12px/1.4 monospace;white-space:pre;text-shadow:0 0 3px #000;pointer-events:none}
 .conf{position:fixed;top:-3vh;width:1.1vh;height:2vh;z-index:6;pointer-events:none;animation:conf linear forwards}@keyframes conf{to{transform:translate(var(--x),112vh) rotate(var(--g))}}
@@ -72,7 +73,7 @@ table{width:100%;border-collapse:collapse;margin-top:.5em;font-size:max(14px,cal
 <div id="vel"><b id="kmh">0</b><small>km/h · <span id="mar">N</span></small><div id="rpm"><i></i></div></div></div>
 <div id="popwrap"><div id="count"></div><div id="pop"></div><div id="obra"><div id="obrat"></div><b id="pieza"></b><div id="obrab"><i></i></div></div></div>
 <div id="touch"><div id="vol"><span>◀</span><span>▶</span><div id="pomo"></div></div><button id="tb">FRENO</button><button id="tx">↺</button><button id="tp">❚❚</button></div>
-<div id="over" class="ini" style="display:flex"><div class="card"><h1>CARRE<b>RITAS</b></h1><p class="sub">Preparando el circuito…</p></div></div><div id="diag"></div>
+<div id="over" class="ini" style="display:flex"><div class="card"><h1>BERGA<b>-MANIA</b></h1><p class="sub">Preparando el circuito…</p></div></div><div id="diag"></div>
 <script>
 // si algo impide arrancar, se dice qué pasa en vez de quedarse en «Preparando»
 (() => { let dicho = false; const di = t => { if (dicho || window.__ca) return; dicho = true; const e = document.querySelector('#over .sub'); if (e) e.textContent = t; };

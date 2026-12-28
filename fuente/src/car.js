@@ -1,4 +1,4 @@
-// Coche de Carreritas: dos mallas (carrocería y ruedas), un solo sombreador para todos sus materiales y lo que se mueve.
+// Coche de Berga-Mania: dos mallas (carrocería y ruedas), un solo sombreador para todos sus materiales y lo que se mueve.
 // Refleja el cielo del mapa y el asfalto. En carrera usa la versión con menos triángulos; en el escaparate, la completa.
 import * as THREE from 'three';
 import { HC, RUEDA, Z0 } from './medidas.js';
@@ -67,7 +67,7 @@ export function makeCar() {
   const uAc = { value: new THREE.Color(1, 1, 1) }, uCol = { value: MAT.map(m => new THREE.Color(m[0])) }, uMat = { value: MAT.map(m => new THREE.Vector4(m[1], m[2], m[3], m[4])) }, uEmi = { value: MAT.map(() => new THREE.Color(0, 0, 0)) }, E = uEmi.value;
   const mat = (def = {}, o = {}, uni = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uAc, uCol, uMat, uEmi, ...uni }, defines: { ESC: g.e.toFixed(4), ...def }, ...o }); return m; };
   const pon = (geo, m, orden = -1, padre = body) => { const x = new THREE.Mesh(geo[1], m); x.renderOrder = orden; x.frustumCulled = false; x.geos = geo; padre.add(x); return x; };
-  const cuerpo = pon(g.cuerpo, [mat(), mat({}, { side: THREE.DoubleSide })]), uR = { value: lienzo(1024, 152, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'italic 900 132px Titulos,"Arial Black",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('CARRERITAS', w / 2, h / 2 + 8, w - 20); }) }, uD = { value: null }, T = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 };
+  const cuerpo = pon(g.cuerpo, [mat(), mat({}, { side: THREE.DoubleSide })]), uR = { value: lienzo(1024, 152, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'italic 900 132px Titulos,"Arial Black",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BERGA-MANIA', w / 2, h / 2 + 8, w - 20); }) }, uD = { value: null }, T = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 };
   const rot = pon(g.rotulo, mat({ DIBUJO: 1 }, T, { uMap: uR }), 1), dor = pon(g.dorsal, mat({ DIBUJO: 1 }, T, { uMap: uD }), 1);
   // las cuatro ruedas de una vez; la trasera es la misma pero más ancha
   const giros = new THREE.InstancedBufferAttribute(new Float32Array(4), 1).setUsage(THREE.DynamicDrawUsage); for (const k of g.rueda) k.setAttribute('giro', giros); const R = new THREE.InstancedMesh(g.rueda[1], mat({ RUEDA: 1 }, { side: THREE.DoubleSide }), 4); R.geos = g.rueda; R.renderOrder = -1; R.frustumCulled = false; R.instanceMatrix.setUsage(THREE.DynamicDrawUsage); body.add(R);
