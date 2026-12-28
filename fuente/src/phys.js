@@ -1,7 +1,7 @@
 // Física del coche: cuerpo rígido en 3D con cuatro ruedas de suspensión independiente, vuelo libre y choques por impulsos.
 // Lo que pasa en el plano del asfalto (motor, marchas, dirección, agarre, derrape y freno) está en fuerzas.js.
 // Paso fijo: mismo control, misma vuelta.
-import { locate, sampleAt, dot, cross, norm, HALF as ANCHO } from './track.js';
+import { locate, sampleAt, hueco, dot, cross, norm, HALF as ANCHO } from './track.js';
 import { E, fuerzas, retiene, nuevoEstado, giroMax } from './fuerzas.js';
 export const DT = 1 / 240, G = 30, G_AIRE = 25;  // con las ruedas en el suelo el coche pesa más que volando
 export const P = {
@@ -18,14 +18,14 @@ const RUEDAS = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // [izquierda+, delante+]
 const ESQ = [[1.02, 2.12], [-1.02, 2.12], [1.02, -2.0], [-1.02, -2.0]];
 const L0 = P.hc + G / (4 * P.k + 1);            // largo de la suspensión extendida (aprox.: en reposo queda a hc)
 
-export function newCar(tr, s = 6, v = 0) {
+export function newCar(tr, s = tr.s0 ?? 6, v = 0) {
   const c = {
     p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1], w: [0, 0, 0], wt: [0, 0, 0], f: [0, 0, 1], u: [0, 1, 0], l: [1, 0, 0],
     i: 0, s, d: 0, h: 0, n: [0, 1, 0], vel: 0, t: 0, done: false, vuelta: 0,
     comp: [.06, .06, .06, .06], toca: [1, 1, 1, 1], carga: [7.5, 7.5, 7.5, 7.5], suelo: 4, air: false, airT: 0,
     e: nuevoEstado(), st: 0, gas: 0, brake: 0, delta: 0, beta: 0, giro: 0, dr: 0, drOn: 0, patina: [0, 0], amax: 45, frenoD: 0, aireG: 0,
     boostT: 0, hit: 0, raspa: 0, raspaLado: 0, landed: 0, fell: 0, fuera: 0, volcado: 0, parado: 0, marcha: 1, rpm: .2, cambio: 0, nc: 0,
-    seguro: { s, v: 30 }, segT: 0, muroT: 0, q2: null,
+    seguro: { s, v: 30 }, segT: 0, q2: null, T: hueco(), W: hueco(),
   };
   coloca(tr, c, s, 0, v); return c;
 }
@@ -72,7 +72,7 @@ function masaInv(c, r, n) { // 1 + n·((I⁻¹(r×n))×r)
 const punto = (c, x, y, z) => [c.l[0] * x + c.u[0] * y + c.f[0] * z, c.l[1] * x + c.u[1] * y + c.f[1] * z, c.l[2] * x + c.u[2] * y + c.f[2] * z];
 const inclina = (x, a, b) => x < a ? 0 : x > b ? 1 : 1 - Math.cos((x - a) / (b - a) * Math.PI / 2); // agarre y tracción que quedan según lo tumbado que va el coche
 
-let HALF = ANCHO; // medio ancho de la pista en uso
+let HALF = ANCHO; const pt = [0, 0, 0]; // medio ancho de la pista en uso
 export function step(tr, c, inp, dt = DT) {
   if (c.done) return; HALF = tr.half || ANCHO;
   c.t += dt; c.hit = 0; c.landed = 0; c.raspa = Math.max(0, c.raspa - dt * 8);
@@ -80,8 +80,8 @@ export function step(tr, c, inp, dt = DT) {
   const obj = clamp(+inp.steer || 0, -1, 1), vr0 = E.volante * dt; c.st += clamp(obj - c.st, -vr0, vr0); // de recto a fondo en 0,05 s, y lo mismo al soltar
   c.gas = inp.gas; c.brake = inp.brake;
   ejes(c);
-  const T = locate(tr, c.p, c.i); c.i = T.i; c.q2 = T; c.h = T.h; c.d = T.d;
-  let ds = T.s - c.s; if (ds < -tr.length / 2) ds += tr.length; if (ds > tr.length / 2) ds -= tr.length; c.s = T.s; c.sTot += ds;
+  const T = locate(tr, c.p, c.i, c.T); c.i = T.i; c.q2 = T; c.h = T.h; c.d = T.d;
+  let ds = T.s - c.s; if (!tr.abierta) { if (ds < -tr.length / 2) ds += tr.length; if (ds > tr.length / 2) ds -= tr.length; } c.s = T.s; c.sTot += ds;
   const n = T.n, enPista = c.suelo >= 2; c.n = n;
   // --- el suelo se curva: el coche acompaña al asfalto y nota la fuerza que eso produce
   let Nc = 0; c.wt[0] = c.wt[1] = c.wt[2] = 0;
@@ -103,7 +103,7 @@ export function step(tr, c, inp, dt = DT) {
   // --- suspensión
   let toca = 0; const topes = [], comp0 = c.comp.slice();
   for (let i = 0; i < 4; i++) {
-    const r = punto(c, RUEDAS[i][0] * P.via, 0, RUEDAS[i][1] * P.a), W = locate(tr, [c.p[0] + r[0], c.p[1] + r[1], c.p[2] + r[2]], c.i), cs = dot(c.u, W.n);
+    const r = punto(c, RUEDAS[i][0] * P.via, 0, RUEDAS[i][1] * P.a); pt[0] = c.p[0] + r[0]; pt[1] = c.p[1] + r[1]; pt[2] = c.p[2] + r[2]; const W = locate(tr, pt, c.i, c.W), cs = dot(c.u, W.n);
     let x = -1;
     if (!W.gap && Math.abs(W.d) < HALF + .4 && W.h > -.9 && cs > .35) x = L0 - W.h / cs;
     if (x > 0) {
@@ -111,7 +111,7 @@ export function step(tr, c, inp, dt = DT) {
       const vn = velEn(c, r, W.n), F = Math.max(0, P.k * Math.min(x, P.tope) + P.k3 * Math.pow(Math.min(x, P.tope), 3) * .5 - (vn < 0 ? P.cb : P.cr) * vn);
       impulso(c, r, W.n[0] * F * dt, W.n[1] * F * dt, W.n[2] * F * dt);
       c.carga[i] += (F - c.carga[i]) * Math.min(1, dt * 45);
-      if (x > P.tope) topes.push([r, W.n, x - P.tope, masaInv(c, r, W.n)]);
+      if (x > P.tope) topes.push([r, W.n.slice(), x - P.tope, masaInv(c, r, W.n)]);
     } else c.carga[i] *= Math.max(0, 1 - dt * 30);
     c.toca[i] = x > 0 ? 1 : 0; c.comp[i] = clamp(x, -.06, P.tope + .02);
   }
@@ -135,7 +135,7 @@ export function step(tr, c, inp, dt = DT) {
   for (let i = 0; i < 3; i++) c.p[i] += c.v[i] * dt;
   giraQ(c, c.w[0] * dt, c.w[1] * dt, c.w[2] * dt);
   vigila(tr, c, inp, T, dt);
-  if (c.sTot >= tr.length) { c.done = true; c.t -= (c.sTot - tr.length) / Math.max(5, dot(c.v, T.t)); }
+  const meta = tr.meta ?? tr.length; if (c.sTot >= meta) { c.done = true; c.t -= (c.sTot - meta) / Math.max(5, dot(c.v, T.t)); }
 }
 
 const par2 = (c, n, wr) => { c.w[0] -= n[0] * wr; c.w[1] -= n[1] * wr; c.w[2] -= n[2] * wr; };
@@ -175,7 +175,7 @@ function vuela(c, inp, dt) {
 
 function carroceria(tr, c, dt) {
   for (const [x, z] of ESQ) for (const y of [-.28, .55]) {
-    const r = punto(c, x * .85, y, z), W = locate(tr, [c.p[0] + r[0], c.p[1] + r[1], c.p[2] + r[2]], c.i);
+    const r = punto(c, x * .85, y, z); pt[0] = c.p[0] + r[0]; pt[1] = c.p[1] + r[1]; pt[2] = c.p[2] + r[2]; const W = locate(tr, pt, c.i, c.W);
     if (W.gap || W.h > 0 || W.h < -1.1 || Math.abs(W.d) > HALF + .3) continue;
     const vn = velEn(c, r, W.n), bias = Math.min(3, -W.h * 12); if (vn >= bias) continue;
     const j = (bias - vn) / masaInv(c, r, W.n); impulso(c, r, W.n[0] * j, W.n[1] * j, W.n[2] * j, P.giroGolpe);
@@ -188,7 +188,7 @@ function muros(tr, c, T, dt) {
   if (T.gap && !T.malla || Math.abs(T.d) < HALF - 2.9 || Math.abs(T.d) > HALF + .6) return;
   const lim = HALF - .05;
   for (let it = 0; it < 2; it++) for (const [x, z] of ESQ) {
-    const r = punto(c, x, -.1, z), W = locate(tr, [c.p[0] + r[0], c.p[1] + r[1], c.p[2] + r[2]], c.i), pen = Math.abs(W.d) - lim;
+    const r = punto(c, x, -.1, z); pt[0] = c.p[0] + r[0]; pt[1] = c.p[1] + r[1]; pt[2] = c.p[2] + r[2]; const W = locate(tr, pt, c.i, c.W), pen = Math.abs(W.d) - lim;
     if (pen <= 0 || pen > 2.6 || W.gap && !W.malla || W.h < (W.malla ? -2 : -.8) || W.h > (W.malla ? 7.5 : 2.6)) continue; // junto al salto hay una malla alta
     const s = -Math.sign(W.d), m = [W.r[0] * s, W.r[1] * s, W.r[2] * s], vn = velEn(c, r, m);
     if (!it) { const e = Math.min(pen, .5) * .25; for (let i = 0; i < 3; i++) c.p[i] += m[i] * e; }
@@ -214,8 +214,8 @@ function vigila(tr, c, inp, T, dt) {
 }
 export function respawn(tr, c) {
   const s = Math.max(6, c.seguro.s - 45), i0 = sampleAt(tr, s).i; let v = clamp(c.seguro.v * .8, 25, 62);
-  for (let k = 0; k < 110; k++) { const q = tr.pts[(i0 + k) % tr.N]; if (q.gap || q.loop) { v = Math.max(v, 64); break; } } // si viene el salto o el looping, con velocidad para pasarlo
-  const m = c.sTot - c.s; let ds = s - c.s; if (ds > tr.length / 2) ds -= tr.length; if (ds < -tr.length / 2) ds += tr.length;
+  for (let k = 0; k < 110; k++) { const q = tr.pts[tr.abierta ? Math.min(i0 + k, tr.N - 1) : (i0 + k) % tr.N]; if (q.gap || q.loop) { v = Math.max(v, 64); break; } } // si viene el salto o el looping, con velocidad para pasarlo
+  const m = c.sTot - c.s; let ds = s - c.s; if (!tr.abierta) { if (ds > tr.length / 2) ds -= tr.length; if (ds < -tr.length / 2) ds += tr.length; }
   coloca(tr, c, s, 0, v); c.sTot = m + (s - ds) + ds; c.fell++;
 }
 
@@ -225,10 +225,10 @@ export const lateral = (c, x, y, z) => { const r = punto(c, x, y, z); return [c.
 
 // --- piloto automático: sigue una trazada d(s) y frena según la curva que viene
 export function planea(tr, trazada = () => 0, k = 1) {
-  const N = tr.N, path = tr.pts.map(q => { const d = trazada(q.s); return [q.p[0] + q.r[0] * d, q.p[1] + q.r[1] * d, q.p[2] + q.r[2] * d]; });
-  const kap = tr.pts.map((q, i) => { const w = 5, a = path[(i - w + N) % N], b = path[i], e = path[(i + w) % N], u = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), z = norm([e[0] - b[0], e[1] - b[1], e[2] - b[2]]), l = (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + Math.hypot(e[0] - b[0], e[1] - b[1], e[2] - b[2])) / 2; return dot([z[0] - u[0], z[1] - u[1], z[2] - u[2]], q.r) / l; });
+  const N = tr.N, ve = tr.abierta ? i => i < 0 ? 0 : i >= N ? N - 1 : i : i => (i + N) % N, path = tr.pts.map(q => { const d = trazada(q.s); return [q.p[0] + q.r[0] * d, q.p[1] + q.r[1] * d, q.p[2] + q.r[2] * d]; });
+  const kap = tr.pts.map((q, i) => { const w = 5, a = path[ve(i - w)], b = path[i], e = path[ve(i + w)], u = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), z = norm([e[0] - b[0], e[1] - b[1], e[2] - b[2]]), l = (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + Math.hypot(e[0] - b[0], e[1] - b[1], e[2] - b[2])) / 2; return dot([z[0] - u[0], z[1] - u[1], z[2] - u[2]], q.r) / l; });
   const vm = tr.pts.map((q, i) => { const kk = Math.abs(kap[i]); if (q.loop || q.gap || kk < 1e-4) return 150; let v = 14; while (v < 150 && v * kk < giroMax(v) * k * .97) v++; return v; });
-  for (let r = 0; r < 2; r++) for (let i = N - 1; i >= 0; i--) { const b = vm[(i + 1) % N]; vm[i] = Math.min(vm[i], Math.sqrt(b * b + 2 * 40 * tr.pts[i].len)); }
+  for (let r = 0; r < 2; r++) for (let i = N - 1; i >= 0; i--) { const b = vm[ve(i + 1)]; vm[i] = Math.min(vm[i], Math.sqrt(b * b + 2 * 40 * tr.pts[i].len)); }
   return { d: tr.pts.map(q => trazada(q.s)), kap, vm };
 }
 export function autopilot(tr, c, plan) {

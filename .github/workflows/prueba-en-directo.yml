@@ -1,6 +1,6 @@
 name: prueba-en-directo
 # Espera a que Pages sirva esta versión y la juega con Chrome y con WebKit (el motor de Safari).
-on: [push, workflow_dispatch]
+on: {push: {branches: [main]}, workflow_dispatch: {}}
 jobs:
   directo:
     runs-on: ubuntu-latest

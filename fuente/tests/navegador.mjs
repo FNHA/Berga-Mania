@@ -1,0 +1,7 @@
+// Lo común de las pruebas en navegador: abre dist/ en local, sin tarjeta gráfica, y recoge los errores.
+export const pw = await import(process.env.PW || 'playwright'); export const ARGS = ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'];
+export async function abre({ sinToque = false, w = 480, h = 270, movil = false, antes, url = 'file://' + process.cwd() + '/dist/index.html', navegador } = {}) {
+  const b = navegador || await pw.chromium.launch({ args: sinToque ? ARGS.filter(a => !/autoplay/.test(a)) : ARGS, ...(process.env.CANAL ? { channel: process.env.CANAL, headless: false } : {}), ...(process.env.CHROME ? { executablePath: process.env.CHROME } : {}) }), c = await b.newContext({ viewport: { width: w, height: h }, ...(movil ? { hasTouch: true, isMobile: true } : {}) }), p = await c.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/favicon|ERR_|Failed to load/.test(m.text())) errs.push(m.text().slice(0, 300)); }); if (antes) await p.addInitScript(antes); await p.goto(url); await p.waitForFunction(() => window.__ca?.state === 'menu' && __ca.tr, null, { timeout: 120000 }); await p.evaluate(() => __ca.quality('baja')); return { b, c, p, errs };
+}
+export const marcador = () => { const m = { mal: 0 }; m.ok = (c, t) => { console.log((c ? '✅ ' : '❌ ') + t); if (!c) m.mal++; return c; }; return m; };

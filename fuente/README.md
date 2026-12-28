@@ -1,17 +1,37 @@
 # Carreritas
 
-Juego de coches 3D por turnos con un solo mando: contrarreloj en un circuito corto. Cada piloto tiene un depósito de gasolina; gana la vuelta más rápida.
+Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cortos (20 a 35 s), al azar y construidos a la vista, o 12 circuitos fijos. Cada piloto tiene un depósito por mapa: quien va primero descansa y los demás gastan gasolina para batirle.
 
-- `src/track.js` circuito por piezas (el trazado se cierra solo). `src/fuerzas.js` conducción: motor, marchas, dirección, agarre, derrape y freno (números en `E`). `src/phys.js` cuerpo del coche: suspensión, vuelo, muros y piloto automático (números en `P`). `src/car.js`, `src/world.js`, `src/fx.js` dibujo. `src/audio.js` sonido. `src/game.js` turnos, menús, mandos y cámara.
-- `node build.mjs` genera `dist/`.
-- Pruebas sin navegador: `real.mjs` (el coche frente a una carrera real con los mismos mandos), `freno.mjs`, `rumbo.mjs`, `fisica.mjs`, `caidas.mjs`, `pista.mjs`. Con navegador: `mando.mjs`, `sonido.mjs`, `version.mjs`, `marco.mjs`, `directo.mjs`. Fotos: `capturas.mjs`, `en-pista.mjs`, `derrape.mjs`.
-- `lab/` banco de pruebas: `llano.mjs` (giros y frenadas en llano), `pared.mjs` (choques), `replica.mjs` (repite los mandos de una repetición), `vuelos.mjs` (dónde salta y desliza), `humanos.mjs` (pilotos con reflejos humanos), `donde.mjs` (dónde chocan), `optimo.mjs` (vuelta casi perfecta).
-- Si cambian el circuito o la conducción: subir `P.ver` (los récords viejos dejan de valer), volver a buscar la vuelta de la casa (`GAS=.62 PENA=.2 FICH=x.json node lab/optimo.mjs 150 5 nuevo`) y guardarla con `herramientas/casa.mjs`.
-- `herramientas/coche-base.mjs` y `coche-monta.mjs` generan `src/coche-datos.js`; `herramientas/sonido/` genera `src/sonido-datos.js`.
+## Reglas (`src/turnos.js`)
+- Reiniciar la vuelta (○, R o ↺) es al momento y sigue la misma persona; la gasolina gastada no vuelve. El mando cambia de manos al acabar una vuelta o al quedarse sin gasolina.
+- Primero corren todos una vez; después, en rueda, los que no van ganando. Con dos jugadores repite el que va perdiendo.
+- El mapa acaba cuando nadie puede retar al primero. Puntos: 10, 6, 4, 3, 2 y 1. En el mapa siguiente sale primero quien va peor.
+
+## Código
+- Pista y mapas: `src/track.js` (piezas), `src/mapas.js` (generador, trazada, tiempo de la casa y medallas), `src/taller.js` y `src/obrero.js` (los calcula en segundo plano), `src/circuitos.json` (los fijos).
+- Conducción: `src/fuerzas.js` (motor, marchas, dirección, agarre, derrape y freno; números en `E`) y `src/phys.js` (suspensión, vuelo, muros y piloto automático; números en `P`).
+- Dibujo: `src/mundo.js` (cambio de mapa y efectos de pantalla), `src/pintura.js` (sombreador del mundo, cielo y sombra del coche), `src/temas.js` (luz y colores de cada paisaje), `src/pista3d.js`, `src/decorado.js`, `src/car.js`, `src/coche-ligero.js` (sombra y fantasma), `src/fx.js`, `src/camara.js`.
+- `src/entrada.js` mandos, teclado y táctil. `src/ritmo.js` fluidez. `src/audio.js` sonido. `src/game.js` menús, turnos y bucle.
+- `node build.mjs` genera `dist/`. Con `?diag` en la dirección se ven los cuadros por segundo, el tiempo de la tarjeta gráfica y la calidad en uso.
+
+## Cómo va fluido
+- La física va a 240 pasos por segundo y el dibujo se interpola; el tiempo de cada cuadro se ajusta al refresco de la pantalla.
+- La sombra del escenario se calcula una vez por mapa; la del coche es una silueta pequeña. El cielo se pinta una vez por paisaje.
+- Todo el mapa son unos 50 dibujos por cuadro. El coche tiene dos versiones: completa en el escaparate y ligera en carrera.
+- En «Auto» mide lo que tarda la tarjeta gráfica y ajusta la nitidez poco a poco; solo si no basta baja la calidad.
+
+## Pruebas (`tests/`)
+- Sin navegador: `real` (el coche frente a una carrera real con los mismos mandos), `freno`, `rumbo`, `fisica`, `caidas`, `pista`, `turnos`, `entrada` (mandos de PS4 y Xbox en Chrome, Firefox y Linux).
+- Con navegador: `partida` (una partida entera con mando), `version`, `sonido`, `marco`, `directo`. `PW` es la ruta de Playwright y `CHROME` la del navegador.
+- `partida` con `MANDO_REAL=1` usa un mando de PS4 virtual conectado al sistema (`mando-virtual.py`); se ejecuta en GitHub Actions, en Windows y en Linux, antes de publicar (flujo `previa`, rama `nueva`).
+- `lab/`: bancos de pruebas (`genera` y `novatos` para el generador, `mundo` y `juego` para fotos, y los de conducción). `herramientas/circuitos.mjs` elige los circuitos fijos.
+- Si cambia la conducción hay que subir `P.ver`: los récords viejos dejan de valer.
+- Coche: `herramientas/coche-base.mjs`, `coche-monta.mjs` y `coche-lod.mjs` generan `src/coche-datos.js`; `silueta.mjs`, `src/silueta.js`. Sonido: `herramientas/sonido/`.
 
 ## Créditos
 - Coche: adaptado (piezas quitadas, simplificado, pintura y kit de carreras nuevos) de [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), © 2024 Darmstadt Graphics Group GmbH, autor Eric Chadwick, licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), a partir de un modelo de dominio público de Unity Fan.
 - Neumáticos: grabación de Landeplage (CC0) y golpe de Kenney (CC0), del Starter Kit Racing de Kenney. Motor: sintetizado con `herramientas/sonido/motor.c`.
+- Letra: [Barlow](https://github.com/jpt/barlow), © 2017 The Barlow Project Authors, licencia SIL OFL 1.1 (`src/fuentes/LICENCIA-OFL.txt`).
 - three.js (MIT).
 
 ## De dónde sale la conducción
@@ -23,4 +43,4 @@ El coche se comporta como el de estadio de Trackmania Nations Forever. El códig
 
 Qué se comporta igual: motor a escalones, pausa al cambiar de marcha, volante, inercia del giro, freno que bloquea las ruedas, derrape, pérdida de tracción al ir cruzado, retención al soltar el gas (también en el aire), turbo, gravedad y freno en el aire.
 
-Qué es propio: el circuito, la suspensión, el looping (lleva al coche por el centro), la malla del salto, cómo se recoloca el coche al caerse, y los muros, que siguen las mismas reglas (absorben el golpe, rozan y frenan medio segundo) sobre una forma de coche más sencilla. No están el trompo parado con gas y freno a la vez ni otras superficies (hierba, tierra, hielo).
+Qué es propio: los mapas y su generador, la suspensión, el looping (lleva al coche por el centro), la malla del salto, cómo se recoloca el coche al caerse, y los muros, que siguen las mismas reglas (absorben el golpe, rozan y frenan medio segundo) sobre una forma de coche más sencilla. No están el trompo parado con gas y freno a la vez ni otras superficies (hierba, tierra, hielo).

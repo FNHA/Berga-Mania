@@ -12,13 +12,14 @@ const foto = n => p.screenshot({ path: `${out}/directo-${nav}${movil ? '-movil' 
 const espera = async (f, s) => p.waitForFunction(f, null, { timeout: s * 1000, polling: 200 }).then(() => true, () => false), est = () => p.evaluate(() => ({ e: __ca.state, s: __ca.car.s, v: Math.hypot(...__ca.car.v) }));
 const t0 = Date.now(), r = await p.goto(url, { waitUntil: 'load', timeout: 90000 }); console.log(url, '·', nav, movil ? '· móvil' : '', '· servidor', r.status());
 if (process.env.SIN3D) { await p.waitForTimeout(3000); const t = await p.innerText('#over'); ok(/gráficos 3D/.test(t), 'sin gráficos 3D explica el motivo: ' + t.replace(/\s+/g, ' ')); await b.close(); srv?.close(); process.exit(mal ? 1 : 0); }
-const listo = await espera(() => window.__ca && __ca.state === 'menu', 120); ok(listo, `llega al menú (${((Date.now() - t0) / 1000).toFixed(1)} s, sin tarjeta gráfica)`); console.log('  archivos:', red.join(' · '));
+const listo = await espera(() => window.__ca && __ca.state === 'menu' && !!__ca.tr, 150); ok(listo, `llega al menú (${((Date.now() - t0) / 1000).toFixed(1)} s, sin tarjeta gráfica)`); console.log('  archivos:', red.join(' · '));
 if (!listo) { const g = await p.evaluate(() => !!document.createElement('canvas').getContext('webgl2')); console.log('  WebGL 2:', g, '· pantalla:', (await p.innerText('body')).slice(0, 200), '· errores:', errs); await foto('fallo'); await b.close(); process.exit(1); }
 await p.evaluate(() => __ca.quality('baja')); await p.waitForTimeout(1500); await foto('1-menu');
-const toca = async s => movil ? p.tap(s, { timeout: 60000 }) : p.click(s, { timeout: 60000 });
-await toca('[data-a=start]'); await toca('[data-a=go]'); ok(await espera(() => __ca.state === 'run', 90), 'cuenta atrás y salida');
-if (!movil) await p.keyboard.down('ArrowUp'); const a = await est(); await espera(() => __ca.car.s > 60, 60); const c = await est(); ok(c.s > a.s + 30, `el coche corre ${movil ? 'solo, sin tocar nada' : 'con la flecha ↑'}: ${a.s.toFixed(0)} m → ${c.s.toFixed(0)} m, ${(c.v * 3.6).toFixed(0)} km/h`); await foto('2-corriendo');
-if (!movil) await p.keyboard.up('ArrowUp');
-const v = await p.evaluate(() => { __ca.stop(); __ca.auto(true); let n = 0; for (; n < 90 && __ca.state === 'run'; n++) __ca.run(1); return { e: __ca.state, best: __ca.G.players[0].best }; });
-ok(v.best > 20 && v.best < 60, `vuelta completa del piloto automático: ${v.best && v.best.toFixed(2)} s (pantalla: ${v.e})`); await foto('3-resultado');
+const toca = async s => movil ? p.tap(s, { timeout: 90000 }) : p.click(s, { timeout: 90000 });
+await toca('[data-a=start]'); ok(await espera(() => __ca.obra?.fase === 'sube', 90), 'busca un mapa al azar y lo construye: ' + await p.evaluate(() => __ca.mapa.nombre + ', ' + __ca.mapa.casa.t + ' s la casa')); await p.waitForTimeout(1200); await foto('2-obra'); ok(await espera(() => __ca.obra?.fase === 'lista', 120), 'obra terminada'); await foto('3-mapa');
+await toca('[data-a=turno]'); await toca('[data-a=go]'); ok(await espera(() => __ca.state === 'run', 90), 'cuenta atrás y salida');
+if (!movil) await p.keyboard.down('ArrowUp'); const a = await est(); await espera(() => __ca.car.s > 60, 60); const c = await est(); ok(c.s > a.s + 20, `el coche corre ${movil ? 'solo, sin tocar nada' : 'con la flecha ↑'}: ${a.s.toFixed(0)} m → ${c.s.toFixed(0)} m, ${(c.v * 3.6).toFixed(0)} km/h`); await foto('4-corriendo');
+if (movil) await p.tap('#tx'); else await p.keyboard.press('KeyR'); ok(await espera(() => __ca.reinicios === 1 && __ca.P.m.cur === 0 && __ca.car.t < 1, 20), 'reiniciar vuelta: sigue el mismo jugador'); await espera(() => __ca.state === 'run', 60); if (!movil) await p.keyboard.up('ArrowUp');
+const v = await p.evaluate(() => { __ca.stop(); __ca.auto(true); let n = 0; for (; n < 90 && /count|run/.test(__ca.state); n++) __ca.run(1); return { e: __ca.state, best: __ca.P.m.j[0].best }; });
+ok(v.best > 15 && v.best < 60, `vuelta completa del piloto automático: ${v.best && v.best.toFixed(2)} s (pantalla: ${v.e})`); await foto('5-resultado');
 ok(!errs.length, 'sin errores en la página' + (errs.length ? ': ' + errs.slice(0, 5).join(' | ') : '')); console.log(mal ? `FALLOS ${mal}` : 'TODO BIEN'); await b.close(); srv?.close(); process.exit(mal ? 1 : 0);

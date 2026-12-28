@@ -1,0 +1,71 @@
+name: previa
+# Antes de publicar: la versión de la rama se sirve en local y se juega con Chrome, con WebKit (el motor de Safari)
+# y con un mando de PS4 virtual conectado al sistema, en Windows y en Linux.
+on:
+  workflow_dispatch: {}
+  push: {branches: [nueva]}
+jobs:
+  navegadores:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include: [{nav: chromium}, {nav: webkit}, {nav: webkit, movil: 1}, {nav: firefox}]
+    env: {DIST: '../..', NAV: '${{ matrix.nav }}', MOVIL: '${{ matrix.movil }}'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: cd fuente/tests && npm i --no-save playwright && npx playwright install --with-deps ${{ matrix.nav }}
+      - run: cd fuente/tests && xvfb-run -a node directo.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'previa-${{ matrix.nav }}-${{ matrix.movil }}', path: fuente/tests/*.png}
+  mando-windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env: {URL: 'http://127.0.0.1:8190/', MANDO_REAL: '1', CANAL: chrome}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Controlador del mando virtual (ViGEmBus, de Nefarius)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/nefarius/ViGEmBus/releases/download/v1.22.0/ViGEmBus_1.22.0_x64_x86_arm64.exe -OutFile vigem.exe
+          (Get-AuthenticodeSignature vigem.exe) | Format-List Status, SignerCertificate
+          $p = Start-Process .\vigem.exe -ArgumentList '/exenoui','/qn','/norestart' -PassThru; $p.WaitForExit(180000); "salida $($p.ExitCode)"
+          Get-PnpDevice | Where-Object { $_.FriendlyName -like '*Virtual Gamepad*' -or $_.InstanceId -like '*ViGEm*' } | Format-Table -AutoSize
+      - name: Librería
+        shell: bash
+        run: |
+          # se baja sin instalar: su instalador abriría una ventana que aquí nadie puede aceptar
+          curl -fsSL "$(curl -fsSL https://pypi.org/pypi/vgamepad/0.2.0/json | python -c "import sys,json;print(json.load(sys.stdin)['urls'][0]['url'])")" -o vg.tgz
+          mkdir -p fuente/tests/lib && tar -xzf vg.tgz -C fuente/tests/lib --strip-components=1 && ls fuente/tests/lib
+      - run: cd fuente/tests && npm i --no-save playwright
+        shell: bash
+      - shell: bash
+        run: |
+          python -m http.server 8190 >/dev/null 2>&1 &
+          sleep 2; cd fuente/tests && PYTHONPATH=lib node partida.mjs
+  mando-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env: {URL: 'http://127.0.0.1:8190/', MANDO_REAL: '1', CANAL: chrome, PYTHON: python3}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - name: Entrada virtual del sistema (uinput)
+        run: |
+          sudo apt-get update -qq; sudo apt-get install -y -qq linux-modules-extra-$(uname -r) libevdev2 xvfb || true
+          for m in uinput evdev joydev; do sudo modprobe $m && echo "$m bien" || echo "$m no"; done
+          ls -la /dev/uinput; sudo chmod 666 /dev/uinput; pip install --break-system-packages libevdev vgamepad || pip install libevdev vgamepad
+          echo 'KERNEL=="event*|js*", MODE="0666", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/99-mando.rules; sudo udevadm control --reload
+      - run: cd fuente/tests && npm i --no-save playwright
+      - run: |
+          python3 -m http.server 8190 >/dev/null 2>&1 &
+          sleep 2; cd fuente/tests && xvfb-run -a node partida.mjs

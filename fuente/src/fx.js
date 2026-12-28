@@ -1,51 +1,45 @@
-// Humo, chispas, polvo, marcas de rueda y sombra de contacto.
+// Humo, polvo, chispas y marcas de goma. Todo en memoria fija: durante la carrera no se crea ni se tira nada.
 import * as THREE from 'three';
-const V = a => new THREE.Vector3(a[0], a[1], a[2]);
+import { lienzo } from './pintura.js';
+const V = () => new THREE.Vector3(), az = Math.random;
 
+function nube() { // cuatro bocanadas distintas ya dibujadas
+  let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, L = 128; return lienzo(L * 2, L * 2, (g, w, h) => {
+    const im = g.createImageData(w, h), tab = Array.from({ length: 4096 }, r), n = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, k = y - j, u = f * f * (3 - 2 * f), v = k * k * (3 - 2 * k), t = (a, b) => tab[((a & 63) + (b & 63) * 64)]; return (t(i, j) * (1 - u) + t(i + 1, j) * u) * (1 - v) + (t(i, j + 1) * (1 - u) + t(i + 1, j + 1) * u) * v; };
+    for (let q = 0; q < 4; q++) for (let y = 0; y < L; y++) for (let x = 0; x < L; x++) { const a = (x + .5) / L - .5, b = (y + .5) / L - .5, l = Math.hypot(a, b), f = n(a * 6 + q * 13 + 20, b * 6 + 20) * .5 + n(a * 13 + q * 7 + 20, b * 13 + 30) * .3 + n(a * 27 + 40, b * 27 + q * 11 + 20) * .2, e = Math.max(0, Math.min(1, (.47 - l - (f - .5) * .34) / .30)) * Math.max(0, Math.min(1, (.485 - l) / .12)), k = (((q >> 1) * L + y) * w + (q & 1) * L + x) * 4, c = 255 * Math.min(1, .62 + .5 * f - b * .42); im.data[k] = im.data[k + 1] = im.data[k + 2] = c; im.data[k + 3] = 255 * e * e * (3 - 2 * e); } g.putImageData(im, 0, 0);
+  }, { srgb: false, rep: false, aniso: 1 });
+}
 export function makeFx(scene) {
-  // --- partículas: un solo dibujo para humo y polvo, otro para chispas
-  const N = 420, pos = new Float32Array(N * 3), dat = new Float32Array(N * 4), col = new Float32Array(N * 3), P = Array.from({ length: N }, () => ({ v: 0, vida: 1, p: new THREE.Vector3(), d: new THREE.Vector3(), s0: 1, s1: 3, a: .5, r: 0 })); let sig = 0;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('dat', new THREE.BufferAttribute(dat, 4).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('col', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9);
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { alto: { value: 800 }, tope: { value: 512 } },
-    vertexShader: 'attribute vec4 dat;attribute vec3 col;varying float a,r,z;varying vec3 c;uniform float alto,tope;void main(){vec4 p=modelViewMatrix*vec4(position,1.);a=dat.y*smoothstep(1.2,4.5,-p.z);r=dat.z;z=dat.w;c=col;gl_Position=projectionMatrix*p;gl_PointSize=a<.004?0.:min(tope,dat.x*alto*projectionMatrix[1][1]/-p.z);}',
-    fragmentShader: `varying float a,r,z;varying vec3 c;float h(vec2 p){p=fract(p*vec2(123.3,456.2));p+=dot(p,p+45.3);return fract(p.x*p.y);}float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-    void main(){vec2 q=gl_PointCoord-.5;float s=sin(r),k=cos(r);q=mat2(k,s,-s,k)*q;float l=length(q),f=n(q*5.+z)*.6+n(q*11.+z)*.4,x=smoothstep(.5,.12,l+(f-.5)*.32);if(x*a<.004)discard;vec3 o=c*(.72+.5*f-q.y*.35);gl_FragColor=vec4(o,x*a);
-    #include <tonemapping_fragment>
-    #include <colorspace_fragment>
-    }` });
-  const humo = new THREE.Points(g, m); humo.renderOrder = 6; humo.frustumCulled = false; scene.add(humo);
-  const nace = (p, d, s0, s1, vida, a, c) => { const x = P[sig]; x.p.copy(p); x.d.copy(d); x.s0 = s0; x.s1 = s1; x.vida = vida; x.v = vida; x.a = a; x.r = Math.random() * 6.3; x.g = (Math.random() - .5) * 1.4; col.set(c, sig * 3); dat[sig * 4 + 3] = Math.random() * 40; sig = (sig + 1) % N; };
-  const NC = 260, cp = new Float32Array(NC * 6), cc = new Float32Array(NC * 6), C = Array.from({ length: NC }, () => ({ v: 0, vida: 1, p: new THREE.Vector3(), d: new THREE.Vector3() })); let sc = 0;
-  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.BufferAttribute(cp, 3).setUsage(THREE.DynamicDrawUsage)); cg.setAttribute('color', new THREE.BufferAttribute(cc, 3).setUsage(THREE.DynamicDrawUsage)); cg.boundingSphere = g.boundingSphere;
-  const chispas = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); chispas.frustumCulled = false; chispas.renderOrder = 7; scene.add(chispas);
-  // --- marcas de goma: cinta circular por rueda
-  const NM = 520, mp = new Float32Array(NM * 4 * 3 * 4), ma = new Float32Array(NM * 4 * 4), mi = new Uint32Array(NM * 6 * 4); let huellas = [0, 1, 2, 3].map(i => ({ n: 0, on: false, ult: null, base: i * NM }));
-  for (let k = 0; k < NM * 4; k++) mi.set([k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 1, k * 4 + 3, k * 4 + 2], k * 6);
-  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3).setUsage(THREE.DynamicDrawUsage)); mg.setAttribute('al', new THREE.BufferAttribute(ma, 1).setUsage(THREE.DynamicDrawUsage)); mg.setIndex(new THREE.BufferAttribute(mi, 1)); mg.boundingSphere = g.boundingSphere;
-  const marcas = new THREE.Mesh(mg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'attribute float al;varying float a;void main(){a=al;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(.012,.012,.016,a);}' })); marcas.frustumCulled = false; marcas.renderOrder = 2; scene.add(marcas);
-  // --- sombra de contacto bajo el coche
-  const sc2 = document.createElement('canvas'); sc2.width = 64; sc2.height = 128; { const x = sc2.getContext('2d'), im = x.createImageData(64, 128); for (let j = 0; j < 128; j++) for (let i = 0; i < 64; i++) { const u = Math.abs(i - 31.5) / 32, v = Math.abs(j - 63.5) / 64, e = Math.max(0, 1 - Math.pow(Math.pow(u / .82, 4) + Math.pow(v / .86, 5), .55)); im.data[(j * 64 + i) * 4 + 3] = 255 * Math.min(1, e * 1.7) * .82; } x.putImageData(im, 0, 0); }
-  const sombra = new THREE.Mesh(new THREE.PlaneGeometry(2.75, 5.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc2), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false })); sombra.renderOrder = 3; scene.add(sombra);
-  const t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), HUMO = [.93, .90, .88], POLVO = [.86, .62, .45];
-  return {
-    limpia() { P.forEach(x => x.v = 0); C.forEach(x => x.v = 0); ma.fill(0); mg.attributes.al.needsUpdate = true; huellas.forEach(h => { h.on = false; h.ult = null; }); },
-    // rueda: punto de contacto, normal, derecha del coche, ancho, fuerza 0..1
-    marca(i, p, n, lado, fuerza, ancho = .15) {
-      const h = huellas[i]; if (fuerza < .05) { h.on = false; h.ult = null; return; }
-      const a = p.clone().addScaledVector(lado, ancho).addScaledVector(n, .02), b = p.clone().addScaledVector(lado, -ancho).addScaledVector(n, .02), u = h.ult; if (!u) { h.ult = [a, b, fuerza]; return; }
-      if (u[0].distanceToSquared(a) < .5) return; if (u[0].distanceToSquared(a) > 60) { h.ult = [a, b, fuerza]; return; }
-      const k = (h.base + h.n) * 4; h.n = (h.n + 1) % NM; [u[0], u[1], a, b].forEach((q, j) => { mp[(k + j) * 3] = q.x; mp[(k + j) * 3 + 1] = q.y; mp[(k + j) * 3 + 2] = q.z; }); ma[k] = ma[k + 1] = u[2] * .62; ma[k + 2] = ma[k + 3] = fuerza * .62; h.ult = [a, b, fuerza]; mg.attributes.position.needsUpdate = mg.attributes.al.needsUpdate = true;
+  const N = 300, pos = new Float32Array(N * 3), dat = new Float32Array(N * 4), col = new Float32Array(N * 3), P = Array.from({ length: N }, () => ({ v: 0, vida: 1, p: V(), d: V(), s0: 1, s1: 3, a: .5, r: 0, g: 0 })), DIN = THREE.DynamicDrawUsage, at = (a, n) => new THREE.BufferAttribute(a, n).setUsage(DIN), TODO = new THREE.Sphere(V(), 1e9); let sig = 0, vivas = 0;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', at(pos, 3)); g.setAttribute('dat', at(dat, 4)); g.setAttribute('col', at(col, 3)); g.boundingSphere = TODO;
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: nube() }, luz: { value: 1 }, alto: { value: 800 }, tope: { value: 512 } },
+    vertexShader: 'attribute vec4 dat;attribute vec3 col;varying vec4 k;varying vec2 q;varying vec3 c;uniform float alto,tope,luz;void main(){vec4 p=modelViewMatrix*vec4(position,1.);float a=dat.y*smoothstep(1.4,5.,-p.z);k=vec4(sin(dat.z),cos(dat.z),a,0.);q=vec2(mod(dat.w,2.),floor(dat.w*.5));c=col*luz;gl_Position=a<.004?vec4(2.,2.,2.,1.):projectionMatrix*p;gl_PointSize=min(tope,dat.x*alto*projectionMatrix[1][1]/-p.z);}',
+    fragmentShader: 'uniform sampler2D t;varying vec4 k;varying vec2 q;varying vec3 c;void main(){vec2 u=gl_PointCoord-.5;u=mat2(k.y,k.x,-k.x,k.y)*u;if(max(abs(u.x),abs(u.y))>.5)discard;vec4 x=texture2D(t,(u+.5+q)*.5);gl_FragColor=vec4(c*x.rgb,x.a*k.z);}' });
+  const humo = new THREE.Points(g, m); humo.renderOrder = 50; humo.frustumCulled = false; scene.add(humo);
+  const nace = (p, d, s0, s1, vida, a, c) => { const x = P[sig]; x.p.copy(p); x.d.copy(d); x.s0 = s0; x.s1 = s1; x.vida = x.v = vida; x.a = a; x.r = az() * 6.3; x.g = (az() - .5) * 1.4; col[sig * 3] = c[0]; col[sig * 3 + 1] = c[1]; col[sig * 3 + 2] = c[2]; dat[sig * 4 + 3] = Math.floor(az() * 4); sig = (sig + 1) % N; vivas = 1; };
+  const NC = 220, cp = new Float32Array(NC * 6), cc = new Float32Array(NC * 6), C = Array.from({ length: NC }, () => ({ v: 0, vida: 1, p: V(), d: V() })); let sc = 0, hayC = 0;
+  const cg = new THREE.BufferGeometry(); cg.setAttribute('position', at(cp, 3)); cg.setAttribute('color', at(cc, 3)); cg.boundingSphere = TODO; const chispas = new THREE.LineSegments(cg, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })); chispas.frustumCulled = false; chispas.renderOrder = 51; scene.add(chispas);
+  // marcas de goma: cinta circular por rueda; solo se sube a la tarjeta el trozo nuevo
+  const NM = 420, mp = new Float32Array(NM * 48), ma = new Float32Array(NM * 16), mi = new Uint32Array(NM * 24), huellas = [0, 1, 2, 3].map(i => ({ n: 0, on: 0, a: V(), b: V(), f: 0, base: i * NM })); for (let k = 0; k < NM * 4; k++) mi.set([k * 4, k * 4 + 1, k * 4 + 2, k * 4 + 1, k * 4 + 3, k * 4 + 2], k * 6);
+  const mg = new THREE.BufferGeometry(), aP = at(mp, 3), aA = at(ma, 1); mg.setAttribute('position', aP); mg.setAttribute('al', aA); mg.setIndex(new THREE.BufferAttribute(mi, 1)); mg.boundingSphere = TODO;
+  const marcas = new THREE.Mesh(mg, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, vertexShader: 'attribute float al;varying float a;void main(){a=al;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying float a;void main(){gl_FragColor=vec4(.010,.010,.013,a);}' })); marcas.frustumCulled = false; marcas.renderOrder = 42; scene.add(marcas);
+  const t1 = V(), t2 = V(), A = V(), B = V(), HUMO = [.82, .81, .80]; let POLVO = [.86, .62, .45], hayM = 0, entero = 1; // entero: la próxima subida lleva toda la lista
+  aA.onUpload(() => { entero = 0; });
+  const f = {
+    tema(T) { m.uniforms.luz.value = T.faros ? .30 : 1; POLVO = T.polvo.map(x => x * x); },
+    limpia() { for (const x of P) x.v = 0; for (const x of C) x.v = 0; vivas = hayC = 1; if (hayM) { ma.fill(0); aA.clearUpdateRanges(); aA.needsUpdate = true; entero = 1; hayM = 0; } for (const h of huellas) h.on = 0; },
+    marca(i, p, n, lado, fuerza, ancho) {
+      const h = huellas[i]; if (fuerza < .05) { h.on = 0; return; } A.copy(p).addScaledVector(lado, ancho).addScaledVector(n, .02); B.copy(p).addScaledVector(lado, -ancho).addScaledVector(n, .02); const d = h.a.distanceToSquared(A); if (!h.on || d > 60) { h.on = 1; h.a.copy(A); h.b.copy(B); h.f = fuerza; return; } if (d < .5) return;
+      const k = (h.base + h.n) * 4; h.n = (h.n + 1) % NM; h.a.toArray(mp, k * 3); h.b.toArray(mp, k * 3 + 3); A.toArray(mp, k * 3 + 6); B.toArray(mp, k * 3 + 9); ma[k] = ma[k + 1] = h.f * .62; ma[k + 2] = ma[k + 3] = fuerza * .62; h.a.copy(A); h.b.copy(B); h.f = fuerza; aP.addUpdateRange(k * 3, 12); if (!entero) aA.addUpdateRange(k, 4); aP.needsUpdate = aA.needsUpdate = true; hayM = 1;
     },
-    humo(p, vel, n, k, polvo) { t1.copy(vel).multiplyScalar(.16 + Math.random() * .12).addScaledVector(n, .8 + Math.random() * 1.6); t1.x += (Math.random() - .5) * 2.2; t1.z += (Math.random() - .5) * 2.2; nace(t2.copy(p).addScaledVector(n, .18), t1, .5 + Math.random() * .35, 2.6 + Math.random() * 2.4 * k, .55 + Math.random() * .7, .34 * k, polvo ? POLVO : HUMO); },
-    golpe(p, n, vel, k) { for (let i = 0; i < 16 * k; i++) { t1.set(Math.random() - .5, Math.random() * .25, Math.random() - .5).multiplyScalar(9 * k).addScaledVector(vel, .25 + Math.random() * .2).addScaledVector(n, 1); nace(p, t1, .5, 2.4 + 2 * k, .5 + Math.random() * .5, .3, POLVO); } },
-    chispa(p, n, vel, k) { const c = Math.ceil(9 * k); for (let i = 0; i < c; i++) { const x = C[sc]; sc = (sc + 1) % NC; x.p.copy(p); x.d.copy(vel).multiplyScalar(.45 + Math.random() * .45); x.d.addScaledVector(n, 2 + Math.random() * 7); x.d.y += Math.random() * 6; x.d.x += (Math.random() - .5) * 6; x.d.z += (Math.random() - .5) * 6; x.v = x.vida = .18 + Math.random() * .4; } },
-    sombra(p, n, f, alto) { t1.crossVectors(n, f).normalize(); const M = new THREE.Matrix4().makeBasis(t1, f, n); sombra.quaternion.setFromRotationMatrix(M); sombra.position.copy(p).addScaledVector(n, .025); const k = Math.max(0, 1 - alto / 5); sombra.material.opacity = k * k; sombra.visible = k > .02; sombra.scale.setScalar(1 + alto * .12); },
+    humo(p, vel, n, k, polvo) { t1.copy(vel).multiplyScalar(.16 + az() * .12).addScaledVector(n, .8 + az() * 1.6); t1.x += (az() - .5) * 2.2; t1.z += (az() - .5) * 2.2; nace(t2.copy(p).addScaledVector(n, .18), t1, .5 + az() * .35, 2.6 + az() * 2.4 * k, .55 + az() * .7, .34 * k, polvo ? POLVO : HUMO); },
+    golpe(p, n, vel, k) { for (let i = 0; i < 12 * k; i++) { t1.set(az() - .5, az() * .25, az() - .5).multiplyScalar(9 * k).addScaledVector(vel, .25 + az() * .2).addScaledVector(n, 1); nace(p, t1, .5, 2.4 + 2 * k, .5 + az() * .5, .3, POLVO); } },
+    chispa(p, n, vel, k) { const c = Math.ceil(9 * k); hayC = 1; for (let i = 0; i < c; i++) { const x = C[sc]; sc = (sc + 1) % NC; x.p.copy(p); x.d.copy(vel).multiplyScalar(.45 + az() * .45).addScaledVector(n, 2 + az() * 7); x.d.y += az() * 6; x.d.x += (az() - .5) * 6; x.d.z += (az() - .5) * 6; x.v = x.vida = .18 + az() * .4; } },
     paso(dt, altoPx) {
-      m.uniforms.alto.value = altoPx * .5; m.uniforms.tope.value = altoPx * .6; let vivo = false;
-      for (let i = 0; i < N; i++) { const x = P[i]; if (x.v <= 0) { if (dat[i * 4 + 1]) { dat[i * 4 + 1] = 0; vivo = true; } continue; } vivo = true; x.v -= dt; const k = 1 - Math.max(0, x.v) / x.vida, fr = Math.exp(-2.4 * dt); x.d.multiplyScalar(fr); x.d.y += .9 * dt; x.p.addScaledVector(x.d, dt); x.r += x.g * dt; pos[i * 3] = x.p.x; pos[i * 3 + 1] = x.p.y; pos[i * 3 + 2] = x.p.z; dat[i * 4] = x.s0 + (x.s1 - x.s0) * Math.sqrt(k); dat[i * 4 + 1] = x.v > 0 ? x.a * Math.min(1, k * 7) * (1 - k) * (1 - k * .3) : 0; dat[i * 4 + 2] = x.r; }
-      if (vivo) { g.attributes.position.needsUpdate = g.attributes.dat.needsUpdate = g.attributes.col.needsUpdate = true; } humo.visible = vivo;
-      let ch = false; for (let i = 0; i < NC; i++) { const x = C[i]; if (x.v <= 0) { cc.fill(0, i * 6, i * 6 + 6); continue; } ch = true; x.v -= dt; x.d.y -= 22 * dt; x.p.addScaledVector(x.d, dt); const k = Math.max(0, x.v / x.vida), l = .022; cp[i * 6] = x.p.x; cp[i * 6 + 1] = x.p.y; cp[i * 6 + 2] = x.p.z; cp[i * 6 + 3] = x.p.x - x.d.x * l; cp[i * 6 + 4] = x.p.y - x.d.y * l; cp[i * 6 + 5] = x.p.z - x.d.z * l; cc[i * 6] = 5 * k; cc[i * 6 + 1] = 2.6 * k * k; cc[i * 6 + 2] = .7 * k * k * k; }
-      chispas.visible = ch; if (ch) cg.attributes.position.needsUpdate = cg.attributes.color.needsUpdate = true;
+      m.uniforms.alto.value = altoPx * .5; m.uniforms.tope.value = Math.min(1000, altoPx * .6);
+      if (vivas) { let n = 0; const fr = Math.exp(-2.4 * dt); for (let i = 0; i < N; i++) { const x = P[i]; if (x.v <= 0) { dat[i * 4 + 1] = 0; continue; } n++; x.v -= dt; const k = 1 - Math.max(0, x.v) / x.vida; x.d.multiplyScalar(fr); x.d.y += .9 * dt; x.p.addScaledVector(x.d, dt); x.r += x.g * dt; pos[i * 3] = x.p.x; pos[i * 3 + 1] = x.p.y; pos[i * 3 + 2] = x.p.z; dat[i * 4] = x.s0 + (x.s1 - x.s0) * Math.sqrt(k); dat[i * 4 + 1] = x.v > 0 ? x.a * Math.min(1, k * 7) * (1 - k) * (1 - k * .3) : 0; dat[i * 4 + 2] = x.r; } g.attributes.position.needsUpdate = g.attributes.dat.needsUpdate = g.attributes.col.needsUpdate = true; vivas = n; } humo.visible = vivas > 0;
+      if (hayC) { let n = 0; for (let i = 0; i < NC; i++) { const x = C[i], j = i * 6; if (x.v <= 0) { cc[j] = cc[j + 1] = cc[j + 2] = 0; continue; } n++; x.v -= dt; x.d.y -= 22 * dt; x.p.addScaledVector(x.d, dt); const k = Math.max(0, x.v / x.vida); cp[j] = x.p.x; cp[j + 1] = x.p.y; cp[j + 2] = x.p.z; cp[j + 3] = x.p.x - x.d.x * .022; cp[j + 4] = x.p.y - x.d.y * .022; cp[j + 5] = x.p.z - x.d.z * .022; cc[j] = 5 * k; cc[j + 1] = 2.6 * k * k; cc[j + 2] = .7 * k * k * k; } cg.attributes.position.needsUpdate = cg.attributes.color.needsUpdate = true; hayC = n; } chispas.visible = hayC > 0; marcas.visible = hayM > 0;
     },
   };
+  return f;
 }

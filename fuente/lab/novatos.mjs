@@ -1,0 +1,5 @@
+// pilotos con reflejos humanos en mapas al azar: ¿acaban?, ¿dónde se caen?
+import { genera } from '../src/mapas.js'; import { buildTrack } from '../src/track.js'; import * as F from '../src/phys.js'; import { nueva } from './humanos.mjs';
+const n = +(process.argv[2] || 30), s0 = +(process.argv[3] || 1); let R = { bueno: [], novato: [] }, malos = [];
+for (let s = s0; s < s0 + n; s++) { const m = genera(s), tr = buildTrack(m.layout, m.y0), plan = F.planea(tr, () => 0, .92); for (const [q, op] of [['bueno', { lat: .16, ruido: .6, modo: 'palanca' }], ['novato', { lat: .28, ruido: 2, prudencia: .88 }]]) for (let k = 1; k <= 2; k++) { const x = nueva(k, op, tr, plan); R[q].push([x.t / m.casa.t, x.golpes, x.caidas, x.ok]); if (!x.ok || x.caidas > 2) malos.push(`${s} ${m.nombre} ${q}: ${x.t.toFixed(1)} s, caídas ${x.caidas}`); } }
+for (const q in R) { const L = R[q], me = i => (L.reduce((s, x) => s + +x[i], 0) / L.length).toFixed(2); console.log(q.padEnd(7), 'acaban', L.filter(x => x[3]).length + '/' + L.length, '· tiempo sobre la casa ×' + me(0), '· golpes', me(1), '· caídas', me(2)); } console.log(malos.slice(0, 12).join('\n'));

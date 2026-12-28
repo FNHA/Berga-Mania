@@ -1,0 +1,7 @@
+// node lab/mundo.mjs <guion.js> : abre el banco, ejecuta el guion (exporta default async p => …) y guarda fotos en /tmp/m
+import { build } from 'esbuild'; import fs from 'fs'; import { chromium } from '/home/claude/fronteras/tests/node_modules/playwright/index.mjs';
+fs.mkdirSync('/tmp/m', { recursive: true }); await build({ entryPoints: ['lab/mundo.js'], bundle: true, format: 'iife', outfile: '/tmp/m/mundo.js', logLevel: 'error' }); fs.copyFileSync('src/coche-datos.js', '/tmp/m/coche.js');
+fs.writeFileSync('/tmp/m/i.html', '<style>body{margin:0;overflow:hidden;background:#000}</style><canvas id="c"></canvas><script src="coche.js"></script><script src="mundo.js"></script>');
+const b = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: +(process.env.W || 1280), height: +(process.env.H || 720) } }); p.on('pageerror', e => console.log('ERR', e.message)); p.on('console', m => { if (/error|warn/i.test(m.type())) console.log(m.type(), m.text().slice(0, 1800)); });
+await p.goto('file:///tmp/m/i.html'); await p.waitForFunction(() => window.listo, null, { timeout: 60000 }); p.foto = async n => { await p.screenshot({ path: `/tmp/m/${n}.jpg`, type: 'jpeg', quality: 88 }); console.log('foto', n); };
+await (await import(process.argv[2])).default(p); await b.close();

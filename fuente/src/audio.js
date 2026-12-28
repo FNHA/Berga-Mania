@@ -5,7 +5,7 @@ const osc = (type, f, to) => { const o = ac.createOscillator(); o.type = type; o
 let noiseBuf;
 function noise(rate = 1) { const s = ac.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = rate; s.start(0, Math.random()); return s; }
 const filtro = (t, f, q, to) => { const b = ac.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
-export const creditos = ' Neumáticos y golpes: grabaciones libres (CC0) de Landeplage y Kenney; motor sintetizado para el juego.';
+export const creditos = ' Neumáticos y golpes: grabaciones libres (CC0) de Landeplage y Kenney; motor y música, hechos para el juego.';
 // para las pruebas: apuntar las órdenes de sonido en vez de tocarlas
 export const reg = { l: null, t: 0 }; const anota = (n, ...a) => reg.l ? (reg.l.push([reg.t, n, ...a]), true) : false;
 export function unlock() {
@@ -15,7 +15,7 @@ export function unlock() {
   ac = new C({ latencyHint: 'interactive' }); const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 5; comp.attack.value = .004; comp.release.value = .16; comp.connect(ac.destination);
   master = gain(muted ? 0 : .8, comp);
   noiseBuf = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const S = window.SONIDO; if (S) { idx = S.i; const b = Uint8Array.from(atob(S.d), c => c.charCodeAt(0)).buffer; new Promise((si, no) => { const p = ac.decodeAudioData(b, si, no); p?.then?.(si, no); }).then(x => { buf = x; monta(); }).catch(() => { }); }
+  pideMusica(); const S = window.SONIDO; if (S) { idx = S.i; const b = Uint8Array.from(atob(S.d), c => c.charCodeAt(0)).buffer; new Promise((si, no) => { const p = ac.decodeAudioData(b, si, no); p?.then?.(si, no); }).then(x => { buf = x; monta(); }).catch(() => { }); }
 }
 const bucle = (k, to) => { const s = ac.createBufferSource(), [o, l] = idx[k]; s.buffer = buf; s.loop = true; s.loopStart = o; s.loopEnd = o + l; s.connect(to); s.start(0, o + Math.random() * l); return s; };
 function monta() {
@@ -57,6 +57,30 @@ export function burst(freq, dur, vol, sweep = 0) {
   const t = ac.currentTime, g = gain(vol), f = filtro('bandpass', freq, 1, g), s = noise(); if (sweep) f.frequency.exponentialRampToValueAtTime(sweep, t + dur);
   s.connect(f); g.gain.exponentialRampToValueAtTime(.001, t + dur); s.stop(t + dur + .05);
 }
+export const pasa = () => beep(620, .05, 'triangle', .10), elige = () => { beep(520, .06, 'triangle', .14); beep(780, .09, 'triangle', .14, .05); };
+export const reinicia = () => { if (!anota('reinicia')) burst(1800, .16, .22, 420); };
+export const tic = i => { if (anota('tic', i)) return; const n = [0, 2, 4, 7, 9][i % 5] + 12 * Math.floor(i / 5 % 2), f = 294 * Math.pow(2, n / 12); beep(f, .16, 'triangle', .20); beep(f * 2, .08, 'square', .035); burst(240, .12, .30, 90); };
+export const remate = () => { [294, 370, 440, 587].forEach((f, i) => beep(f, .5, 'triangle', .16, i * .05)); burst(160, .3, .35, 60); };
+export const control = (n, bien) => { const f = 587 * Math.pow(2, n * 2 / 12); beep(f, .10, 'triangle', .22); beep(f * (bien ? 1.5 : .75), .20, 'triangle', .22, .09); };
+export const llega = () => { beep(523, .16, 'triangle', .22); beep(440, .26, 'triangle', .20, .13); };
+export const victoria = () => fanfare();
 export const fanfare = () => [523, 659, 784, 1047].forEach((f, i) => beep(f, .35, 'triangle', .25, i * .11));
+// ---------- música: cuatro capas en bucle a la vez; la velocidad las va sumando y abre el filtro ----------
+let MU = null, pedida = false, musOn = true, musT = 0; const suave = (a, b, x) => { x = cl((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+function pideMusica() { if (window.MUSICA) return montaMusica(); if (pedida || !window.MUSICA_URL) return; pedida = true; const s = document.createElement('script'); s.src = window.MUSICA_URL; s.onload = () => montaMusica(); document.head.append(s); }
+async function montaMusica() {
+  if (MU || !ac) return; const yo = ac, m = window.MUSICA, bus = gain(0), f = filtro('lowpass', 500, .7, bus); MU = { bus, f, g: {}, listo: false };
+  try { const L = await Promise.all(Object.entries(m.c).map(async ([k, c]) => { const b = Uint8Array.from(atob(c.d), x => x.charCodeAt(0)).buffer; return [k, c.l, await new Promise((si, no) => { const p = yo.decodeAudioData(b, si, no); p?.then?.(si, no); })]; })); const t = yo.currentTime + .08; for (const [k, l, b] of L) { const s = yo.createBufferSource(), g = gain(0, f); s.buffer = b; s.loop = true; s.loopStart = m.m; s.loopEnd = m.m + l; s.connect(g); s.start(t, m.m); MU.g[k] = g; } MU.listo = true; window.MUSICA = null; } catch { MU = { listo: false }; }
+}
+export function musica(on) { musOn = on; musT = 0; }
+/** e: estado del juego, v velocidad (m/s), turbo, paused, avance de la obra (0..1), delante (vas por delante del tiempo a batir) */
+export function ambiente(e) {
+  if (anota('ambiente', { ...e }) || !MU?.listo) return; const t = ac.currentTime; if (t - musT < .06) return; musT = t; let ba = 0, bj = 0, ac2 = 0, me = 0, fc = 900, vol = .20; const k = e.v / 91;
+  if (e.state === 'run') { ba = .95; bj = suave(.03, .30, k); ac2 = suave(.28, .66, k) * .85; me = suave(.60, .86, k) * (e.delante ? 1 : .55); fc = 420 * Math.pow(42, suave(0, .5, k)); vol = .25 + .05 * e.turbo; }
+  else if (e.state === 'result') { ba = .95; bj = 1; ac2 = .9; me = e.delante ? 1 : 0; fc = e.delante ? 16000 : 900; vol = .26; }
+  else if (e.state === 'count') { bj = .5; ac2 = .7; fc = 700; vol = .20; } else if (e.state === 'obra') { ba = suave(.05, .25, e.obra); bj = suave(.3, .5, e.obra); ac2 = .8; fc = 700 * Math.pow(18, e.obra); vol = .25; }
+  else if (e.state === 'final') { ba = .9; bj = 1; ac2 = .9; me = 1; fc = 16000; vol = .26; } else if (e.state === 'menu') { bj = .55; ac2 = .95; fc = 2200; vol = .22; } else { bj = .5; ac2 = .8; fc = 1100; vol = .20; }
+  if (e.paused) { vol *= .45; fc = 500; } if (!e.on || !musOn) vol = 0; const p = (x, v, c) => x.setTargetAtTime(v, t, c), r = e.state === 'run' ? .22 : .5; p(MU.g.bateria.gain, ba, .08); p(MU.g.bajo.gain, bj, r); p(MU.g.acordes.gain, ac2, r); p(MU.g.melodia.gain, me, r); p(MU.f.frequency, cl(fc, 80, 18000), e.state === 'run' ? .12 : .35); p(MU.bus.gain, vol, .25);
+}
 export function toggleMute() { muted = !muted; if (master) master.gain.value = muted ? 0 : .8; return muted; }
-export const _estado = () => ({ ac: ac?.state, listo, rpm: M?.rpm });
+export const _estado = () => ({ ac: ac?.state, listo, rpm: M?.rpm, musica: !!MU?.listo });

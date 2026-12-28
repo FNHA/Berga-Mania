@@ -1,0 +1,13 @@
+// Coche de pocos triángulos para el fantasma y la sombra: node herramientas/silueta.mjs <salida de coche-monta.mjs> [triángulos] -> src/silueta.js
+import fs from 'fs'; import * as THREE from 'three'; import { MeshoptSimplifier } from 'meshoptimizer'; import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+const obj = +(process.argv[3] || 5200), window = {}; new Function('window', fs.readFileSync(process.argv[2], 'utf8'))(window); const D = window.COCHE, bin = Buffer.from(D.d, 'base64'), ab = bin.buffer.slice(bin.byteOffset, bin.byteOffset + bin.length);
+const P = [], I = [];
+for (const k of ['pintura', 'negro', 'cristal', 'carbono', 'acento']) { const c = D.c[k], p = new Int16Array(ab, c.p, c.v * 3), x = c.b === 2 ? new Uint16Array(ab, c.x, c.i) : new Uint32Array(ab, c.x, c.i), b = P.length / 3; for (const v of p) P.push(v / 32767 * D.e); for (const v of x) I.push(b + v); }
+const suelda = (P, I, tol) => { let g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); return mergeVertices(g, tol); };
+let g = suelda(P, I, .004); await MeshoptSimplifier.ready; let ix = new Uint32Array(g.index.array), ps = new Float32Array(g.attributes.position.array); console.log('soldado', ps.length / 3, 'vértices', ix.length / 3, 'triángulos');
+let [r, e] = MeshoptSimplifier.simplify(ix, ps, 3, obj * 3, .05, ['Prune']); console.log('simplificado', r.length / 3, 'error', e.toFixed(4)); if (r.length > obj * 3 * 1.3) { [r, e] = MeshoptSimplifier.simplifySloppy(r, ps, 3, null, obj * 3, .05); console.log('basto', r.length / 3, e); }
+// ruedas sencillas
+const Q = [], J = Array.from(r); for (const v of ps) Q.push(v); for (const [x, z, w] of [[.975, 1.486, .3], [-.975, 1.486, .3], [.955, -1.314, .37], [-.955, -1.314, .37]]) { const c = new THREE.CylinderGeometry(.375, .375, w, 18).rotateZ(Math.PI / 2).translate(x, .375, z), b = Q.length / 3; Q.push(...c.attributes.position.array); for (const i of c.index.array) J.push(b + i); }
+// solo los vértices usados
+const m = new Map(), S = [], K = J.map(i => { if (!m.has(i)) { m.set(i, m.size); for (let k = 0; k < 3; k++) S.push(Math.round(Q[i * 3 + k] / D.e * 32767)); } return m.get(i); }); const b64 = a => Buffer.from(a.buffer, a.byteOffset, a.byteLength).toString('base64');
+fs.writeFileSync('src/silueta.js', `// Hecho con herramientas/silueta.mjs a partir del coche (${K.length / 3} triángulos)\nexport default ${JSON.stringify({ e: D.e, p: b64(new Int16Array(S)), i: b64(new Uint16Array(K)) })};\n`); console.log('final', m.size, 'vértices', K.length / 3, 'triángulos', (fs.statSync('src/silueta.js').size / 1024 | 0) + ' KB');
