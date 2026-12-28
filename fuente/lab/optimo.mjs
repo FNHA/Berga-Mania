@@ -14,7 +14,7 @@ export function corre(g, reg) {
   }
   return { t: c.done ? c.t + c.fell * 3 + pena : 99, muro, c, fell: c.fell };
 }
-if (process.argv[1].endsWith('optimo.mjs')) {
+if (process.argv[1]?.endsWith('optimo.mjs')) {
   const f = process.env.FICH || '/tmp/optimo.json'; let best = { d: Array(K).fill(0), v: Array(K).fill(1), der: [] };
   if (fs.existsSync(f) && process.argv[4] !== 'nuevo') { const b = JSON.parse(fs.readFileSync(f)); if (b.d.length === K) best = b; }
   let e = corre(best), seg = +(process.argv[2] || 60), t0 = Date.now(), n = 0; console.log('inicio', e.t.toFixed(3), 'muro', e.muro);

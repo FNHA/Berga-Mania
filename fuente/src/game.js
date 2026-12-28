@@ -128,12 +128,12 @@ function menu() {
 }
 function ayuda() {
   panel(`<h2 style="font-size:28px">Cómo se conduce</h2>
-  <ul class="lista"><li><b>Derrapar:</b> en las curvas cerradas, gira y da un toque corto de freno <b>sin soltar el gas</b>. El derrape dura mientras sigas girando: cuanto más giras, más cierra la curva y más velocidad pierdes.</li>
-  <li><b>Frenar:</b> mantén el freno. Frena a tope, también girando, y no se queda derrapando.</li>
-  <li><b>Salir del derrape:</b> suelta el volante y recupera agarre, o da un golpe hacia el otro lado para salir antes.</li>
-  <li><b>Muros:</b> rozarlos cuesta un poco; chocar de frente, mucho.</li>
-  <li><b>Al soltar el volante:</b> el coche sigue recto hacia donde apunta. Nada lo endereza por ti.</li>
-  <li><b>En el aire:</b> el coche sigue girando como despegó. Un toque de freno lo deja quieto para caer plano.</li></ul>
+  <ul class="lista"><li><b>Frenar:</b> frena recto, antes de la curva. Soltando también el gas frena el doble (en el móvil se suelta solo).</li>
+  <li><b>Derrapar:</b> a más de 210 km/h, gira y mantén el freno. El coche se cruza <b>mientras lo pisas</b>; al soltarlo agarra y sale hacia donde apunta el morro.</li>
+  <li><b>Soltar el gas</b> ya frena bastante, también en el aire.</li>
+  <li><b>Soltar el volante:</b> acaba el giro que llevaba y sigue recto. Nada lo endereza por ti.</li>
+  <li><b>Muros:</b> cualquier roce frena durante medio segundo.</li>
+  <li><b>Saltos:</b> sal recto, porque en el aire sigue girando. Con el freno, el morro deja de caer.</li></ul>
   <table class="mandos"><tr><td></td><td>Mando de PS4</td><td>Teclado</td><td>Móvil</td></tr>
   <tr><td>Girar</td><td>Palanca izquierda</td><td>← →</td><td>Barra ◀ ▶ (se puede deslizar)</td></tr>
   <tr><td>Acelerar</td><td>R2 o ✕</td><td>↑</td><td>Solo</td></tr>
@@ -158,7 +158,7 @@ function nextTurn() {
   finishGame();
 }
 function placeStart() {
-  C = F.newCar(tr); rec = []; recT = 0; cpNext = 0; cps = []; guarda(A1); guarda(A0); snapCam = true; fx.limpia(); prevV = 0;
+  C = F.newCar(tr); rec = []; recT = 0; cpNext = 0; cps = []; guarda(A1); guarda(A0); snapCam = true; fx.limpia(); prevV = soplo = 0;
 }
 const viste = () => { const p = G.players[G.cur]; car.viste(COLORS[(p.num - 1) % 8], p.num); };
 function ready() {
@@ -168,7 +168,7 @@ function ready() {
   panel(`<p class="sub">${G.players.length > 1 ? 'Pasa el mando a' : 'Al volante'}</p><h2 style="color:${p.color}">${esc(p.name)}</h2>
   <p>⛽ Te quedan <b>${p.fuel.toFixed(1)} s</b> de gasolina</p>
   <p class="sub">${lead ? `A batir: <b>${fmt(lead.best)} s</b> de ${esc(lead.name)}` : record ? `Récord: <b>${fmt(record.t)} s</b> de ${esc(record.name)}` : `Nadie ha marcado tiempo todavía. El coche transparente es el de la casa: <b>${fmt(casa.t)} s</b>`}</p>
-  ${p.tries ? '' : `<p class="truco">En las curvas con flechas amarillas, gira y da un toque corto de ${touch ? 'FRENO' : padSeen ? 'L2' : '↓'} para derrapar, sin soltar el gas. Si lo mantienes, frena.</p>`}
+  ${p.tries ? '' : `<p class="truco">Frena antes de las curvas con flechas amarillas. Si pisas ${touch ? 'FRENO' : padSeen ? 'L2' : '↓'} girando, el coche se cruza mientras lo pisas y agarra al soltarlo.</p>`}
   <button class="nav big" data-a="go">${padSeen ? '✕ ' : ''}SALIR</button>`);
 }
 function countdown(t = 3) {
@@ -285,12 +285,12 @@ function readInput() {
   let steer = (keys.ArrowRight || keys.KeyD || 0) - (keys.ArrowLeft || keys.KeyA || 0), dig = true;
   if (tch.x) steer = tch.x;
   let gas = keys.ArrowUp || keys.KeyW ? 1 : 0, brake = keys.ArrowDown || keys.KeyS || keys.Space || tch.b ? 1 : 0;
-  if (touch) gas = tch.b && (C.vel < 4 || C.frenoD > .28) ? 0 : 1;
+  if (touch) gas = tch.b ? 0 : 1; // en el móvil el gas va solo: al pisar el freno se suelta
   const pad = mando();
   if (pad) {
     padSeen = true;
     const ax = pad.axes[0] || 0, dead = .08, b = i => pad.buttons[i] ? pad.buttons[i].value : 0;
-    if (Math.abs(ax) > dead) { steer = Math.sign(ax) * Math.pow(Math.min(1, (Math.abs(ax) - dead) / (.96 - dead)), 1.35); dig = false; }
+    if (Math.abs(ax) > dead) { steer = Math.sign(ax) * Math.min(1, (Math.abs(ax) - dead) / (.96 - dead)); dig = false; }
     if (b(14)) { steer = -1; dig = true; } if (b(15)) { steer = 1; dig = true; }
     if (!steer) dig = false;
     gas = Math.max(gas, b(7), b(0) > .5 ? 1 : 0); brake = Math.max(brake, b(6), b(2) > .5 ? 1 : 0, b(1) > .5 ? 1 : 0);
@@ -308,7 +308,7 @@ function readInput() {
 }
 
 // ---------- bucle ----------
-let auto = false, prevV = 0, acel = 0, eraAire = false, eraTurbo = false, fuego = 0, marcha = 1, bot = { steer: 0, gas: 1, brake: 0 };
+let auto = false, prevV = 0, acel = 0, eraAire = false, eraTurbo = false, soplo = 0, fuego = 0, marcha = 1, bot = { steer: 0, gas: 1, brake: 0 };
 const quieto = { steer: 0, gas: 0, brake: 1, digital: false };
 function tick(dt) {
   if (paused) return;
@@ -327,7 +327,7 @@ function tick(dt) {
     }
     if (C.done) endAttempt('lap');
     else if (p.fuel <= 0) { p.fuel = 0; endAttempt('fuel'); }
-  } else if (state === 'result') { resT += dt; if (C.vel > .5) { C.done = false; const t = C.t, s = C.sTot; C.sTot = 0; paso({ ...F.autopilot(tr, C), gas: 0, brake: .35 }, dt); C.t = t; C.sTot = s; } }
+  } else if (state === 'result') { resT += dt; if (C.vel > .5) { C.done = false; const t = C.t, s = C.sTot; C.sTot = 0; paso({ ...F.autopilot(tr, C), gas: 0, brake: C.vel > 14 ? .35 : 0 }, dt); C.t = t; C.sTot = s; } }
   else if (state === 'menu') { bot = demoPiloto(C); paso(bot, dt); if (C.done) demo(); }
 }
 function paso(i, dt) {
@@ -335,7 +335,7 @@ function paso(i, dt) {
   if (C.fell !== caidas || C.recoloca) { guarda(A1); guarda(A0); snapCam = true; fx.limpia(); if (state === 'run' && C.fell !== caidas) A.burst(900, .3, .25, 200); }
   efectos(dt);
 }
-function demo() { C = F.newCar(tr); guarda(A1); guarda(A0); snapCam = true; fx.limpia(); }
+function demo() { C = F.newCar(tr); soplo = 0; guarda(A1); guarda(A0); snapCam = true; fx.limpia(); }
 
 // lo que se nota al conducir: humo, chispas, sacudidas, vibración
 let humoT = 0, chispaT = 0; const sacude = { a: 0, t: 0 };
@@ -345,13 +345,14 @@ function efectos(dt) {
   if (C.hit > 2) { sacude.a = Math.max(sacude.a, Math.min(1.2, C.hit / 22)); if (hitCool <= 0) { A.golpe(Math.min(1, C.hit / 25)); hitCool = .18; vib(Math.min(1, C.hit / 18), 90 + C.hit * 6); } fx.chispa(T3(F.lateral(C, -C.raspaLado * 1.05, -.05, 1.8)), n, v, Math.min(3, C.hit / 6)); }
   else if (C.raspa > .8 && C.vel > 15 && chispaT <= 0) { chispaT = .016; fx.chispa(T3(F.lateral(C, -C.raspaLado * 1.05, -.1 + Math.random() * .3, Math.random() * 3.6 - 1.8)), n, v, .35); vib(.22, 40); }
   if (C.landed > 4) { const k = Math.min(1, C.landed / 24); sacude.a = Math.max(sacude.a, k * .9); A.cae(k); vib(k, 160); if (k > .3) for (let i = 0; i < 4; i++) fx.golpe(T3(F.pieRueda(C, i)), n, v, k); }
-  if (C.boostT > 0 && !eraTurbo) { A.turbo(); vib(.35, 260); } eraTurbo = C.boostT > 0; eraAire = C.air;
+  if (C.boostT > 0 && !eraTurbo) { A.turbo(); vib(.35, 260); } eraTurbo = C.boostT > 0; eraAire = C.air; soplo = eraTurbo ? 1 : Math.max(0, soplo - dt * 2.2);
   if (C.marcha !== marcha) { if (C.marcha > marcha && C.gas > .5) { fuego = 1; A.cambia(); } marcha = C.marcha; } fuego = Math.max(0, fuego - dt * 7);
   // patinazo de cada rueda
-  const lado = T3(C.l), derr = clamp((C.dr - .15) * 1.2, 0, 1) * clamp(C.vel / 25, 0, 1), arranca = C.gas > .6 && C.vel < 15 && state === 'run' ? 1 - C.vel / 15 : 0, frena = C.brake > .6 && C.vel > 8 && C.dr < .3 ? .5 : 0;
-  const tras = Math.max(derr, arranca * .8, frena, clamp((C.patina[1] - 1.15) * .8, 0, .7)), del = Math.max(derr * .35, frena, clamp((C.patina[0] - .97) * 6, 0, .22) * clamp(C.vel / 40, 0, 1));
-  C.chirria = C.air ? 0 : Math.max(tras, del * 1.3);
-  for (let i = 0; i < 4; i++) { const k = C.toca[i] ? (i < 2 ? del : tras) : 0, p = T3(F.pieRueda(C, i)); fx.marca(i, p, n, lado, k, i < 2 ? .13 : .16); if (humoT <= 0 && k > .22) fx.humo(p, v, n, Math.min(1, k * 1.1)); }
+  const lado = T3(C.l), derr = clamp((C.dr - .15) * 1.2, 0, 1) * clamp(C.vel / 25, 0, 1), arranca = C.gas > .6 && C.vel < 9 && state === 'run' ? 1 - C.vel / 9 : 0, bloquea = C.brake > .1 && C.vel > 8 ? .5 : 0;
+  // cada rueda marca y echa humo solo mientras desliza
+  const rueda = i => C.toca[i] ? Math.max(C.e.desl[i] ? Math.max(derr * (i < 2 ? .6 : 1), bloquea, .16) : 0, i > 1 ? arranca * .8 : 0) : 0, K = [0, 1, 2, 3].map(rueda);
+  C.chirria = C.air ? 0 : Math.max(K[0], K[1], K[2], K[3]) * 1.15;
+  for (let i = 0; i < 4; i++) { const k = K[i], p = T3(F.pieRueda(C, i)); fx.marca(i, p, n, lado, k, i < 2 ? .13 : .16); if (humoT <= 0 && k > .22) fx.humo(p, v, n, Math.min(1, k * 1.1)); }
   if (humoT <= 0) humoT = nivel > 1 ? 1 / 70 : 1 / 45;
 }
 function vib(k, ms) {
@@ -367,7 +368,7 @@ const suave = (dt, k) => 1 - Math.exp(-dt * k);
 function render(dt, alfa = 1) {
   clock += dt;
   P0.lerpVectors(A0.p, A1.p, alfa); Q0.slerpQuaternions(A0.q, A1.q, alfa); car.root.position.copy(P0); car.root.quaternion.copy(Q0);
-  const corre = state === 'run' || state === 'menu', q = C.q2 || sampleAt(tr, C.s), n = T3(q.n), v = T3(C.v), sp = Math.min(1, C.vel / 91), turbo = clamp(C.boostT * 2.5, 0, 1);
+  const corre = state === 'run' || state === 'menu', q = C.q2 || sampleAt(tr, C.s), n = T3(q.n), v = T3(C.v), sp = Math.min(1, C.vel / 91), turbo = soplo;
   if (dt > 0) { acel += ((C.vel - prevV) / dt - acel) * suave(dt, 8); prevV = C.vel; }
   car.mueve({ comp: C.comp, delta: state === 'ready' ? Math.sin(clock * .8) * .35 : C.delta, vel: corre || state === 'result' ? C.vel : 0, brake: state === 'count' || state === 'ready' ? 0 : state === 'menu' ? bot.brake : state === 'result' ? .4 : inp.brake, boost: Math.max(turbo, fuego * .45), dr: C.dr }, dt, clock);
 
@@ -427,7 +428,7 @@ function updHud() {
 }
 
 function sonido() {
-  if (state === 'run' && !paused) A.engine({ v: C.vel, gas: inp.gas, marcha: C.marcha, aire: C.air, chirria: C.chirria || 0, raspa: C.raspa, cambio: C.cambio, turbo: C.boostT });
+  if (state === 'run' && !paused) A.engine({ v: C.vel, gas: inp.gas, marcha: C.marcha, aire: C.air, chirria: C.chirria || 0, raspa: C.raspa, cambio: C.cambio, turbo: C.boostT, rpm: C.rpm });
   else if (state === 'count' && !paused) A.engine({ v: 0, gas: inp.gas, marcha: 1, aire: false, chirria: 0, raspa: 0, parado: true });
   else A.engine(null);
 }

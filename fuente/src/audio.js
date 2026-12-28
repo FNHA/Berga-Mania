@@ -27,11 +27,11 @@ function monta() {
   M.muro = gain(0); { const f = filtro('bandpass', 1900, .7, M.muro); noise(.8).connect(f); const f2 = filtro('bandpass', 620, 2.5, M.muro); noise(.33).connect(f2); }
   M.rodar = gain(0); noise(.22).connect(filtro('lowpass', 260, .4, M.rodar)); listo = true;
 }
-const TOPE = [0, 28, 44.5, 65, 95, 125], cl = (x, a, b) => x < a ? a : x > b ? b : x;
+const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 export function engine(e) {
   if (anota('engine', e) || !listo) return; const t = ac.currentTime, pon = (p, v, k = .04) => p.setTargetAtTime(v, t, k);
   if (!e) { pon(M.sal.gain, 0, .09); for (const g of [M.goma, M.viento, M.muro, M.rodar]) pon(g.gain, 0, .06); return; }
-  const g = cl(e.marcha, 1, 5), en = e.parado ? (e.gas ? .62 + .05 * Math.sin(t * 31) : .05) : cl(e.v / TOPE[g], 0, 1.12); let rpm = 1300 + (e.parado || g > 1 ? 1 : cl(e.v / 6, .75, 1)) * en * 7250; if (e.aire && e.gas) rpm = Math.min(8900, rpm * 1.12); if (e.marcha === 1 && !e.parado) rpm = Math.max(rpm, e.gas ? 4200 : 1300);
+  const en = e.parado ? (e.gas ? .62 + .05 * Math.sin(t * 31) : .05) : cl(e.rpm || 0, 0, 1); let rpm = 1300 + en * 7600; if (e.v < 3 && !e.parado) rpm = Math.max(rpm, 1300 + 2600 * e.gas);
   M.rpm += (rpm - M.rpm) * .35; M.gas += ((e.cambio > 0 ? .12 : e.gas) - M.gas) * .3; rpm = M.rpm;
   for (const [L, w] of [[M.on, Math.sqrt(M.gas)], [M.off, Math.sqrt(1 - M.gas) * .75]]) for (let i = 0; i < L.length; i++) {
     const a = L[i], b = L[i + 1], z = L[i - 1]; let k = 0; if (rpm >= a.r && (!b || rpm < b.r)) k = b ? Math.cos((rpm - a.r) / (b.r - a.r) * Math.PI / 2) : 1; else if (rpm < a.r && (!z || rpm >= z.r)) k = z ? Math.sin((rpm - z.r) / (a.r - z.r) * Math.PI / 2) : 1;

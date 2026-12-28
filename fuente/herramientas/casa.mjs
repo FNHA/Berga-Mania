@@ -1,5 +1,5 @@
 // Vuelta de la casa: una vuelta limpia y alcanzable (con derrapes) que sirve de fantasma cuando aún no hay récord y de demostración en el menú.
-// node herramientas/casa.mjs lab/mejor-27s.json 0.93 src/casa.json
+// node herramientas/casa.mjs lab/casa-32s.json .5 src/casa.json
 import * as T from '../src/track.js'; import * as F from '../src/phys.js'; import fs from 'fs';
 const g = JSON.parse(fs.readFileSync(process.argv[2])), k = +process.argv[3], tr = T.buildTrack(), casa = { d: g.d, gas: k, v: g.v, der: g.der };
 const pil = F.pilotoCasa(tr, casa), c = F.newCar(tr), gh = [], cp = [], CPS = [tr.length / 3, tr.length * 2 / 3]; let r = 0, muro = 0, max = 0;

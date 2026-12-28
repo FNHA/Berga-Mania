@@ -2,11 +2,11 @@
 
 Juego de coches 3D por turnos con un solo mando: contrarreloj en un circuito corto. Cada piloto tiene un depósito de gasolina; gana la vuelta más rápida.
 
-- `src/track.js` circuito por piezas (el trazado se cierra solo). `src/phys.js` física del coche (constantes en `P`). `src/car.js`, `src/world.js`, `src/fx.js` dibujo. `src/audio.js` sonido. `src/game.js` turnos, menús, mandos y cámara.
+- `src/track.js` circuito por piezas (el trazado se cierra solo). `src/fuerzas.js` conducción: motor, marchas, dirección, agarre, derrape y freno (números en `E`). `src/phys.js` cuerpo del coche: suspensión, vuelo, muros y piloto automático (números en `P`). `src/car.js`, `src/world.js`, `src/fx.js` dibujo. `src/audio.js` sonido. `src/game.js` turnos, menús, mandos y cámara.
 - `node build.mjs` genera `dist/`.
-- Pruebas: `node tests/fisica.mjs`, `node tests/pista.mjs`, `node tests/mando.mjs`, `node tests/sonido.mjs`; fotos: `tests/capturas.mjs`, `tests/en-pista.mjs`, `tests/derrape.mjs`.
-- `lab/` banco de pruebas: `medidas.mjs` (manejo), `humanos.mjs` (pilotos con reflejos humanos), `curva.mjs` y `horquilla.mjs` (frenar, derrapar o chocar), `optimo.mjs` (vuelta casi perfecta).
-- Si cambian el circuito o la física: volver a buscar la vuelta de la casa (`GAS=.74 PENA=.2 FICH=x.json node lab/optimo.mjs 220 9`) y guardarla con `herramientas/casa.mjs`.
+- Pruebas sin navegador: `real.mjs` (el coche frente a una carrera real con los mismos mandos), `freno.mjs`, `rumbo.mjs`, `fisica.mjs`, `caidas.mjs`, `pista.mjs`. Con navegador: `mando.mjs`, `sonido.mjs`, `version.mjs`, `marco.mjs`, `directo.mjs`. Fotos: `capturas.mjs`, `en-pista.mjs`, `derrape.mjs`.
+- `lab/` banco de pruebas: `llano.mjs` (giros y frenadas en llano), `pared.mjs` (choques), `replica.mjs` (repite los mandos de una repetición), `vuelos.mjs` (dónde salta y desliza), `humanos.mjs` (pilotos con reflejos humanos), `donde.mjs` (dónde chocan), `optimo.mjs` (vuelta casi perfecta).
+- Si cambian el circuito o la conducción: subir `P.ver` (los récords viejos dejan de valer), volver a buscar la vuelta de la casa (`GAS=.62 PENA=.2 FICH=x.json node lab/optimo.mjs 150 5 nuevo`) y guardarla con `herramientas/casa.mjs`.
 - `herramientas/coche-base.mjs` y `coche-monta.mjs` generan `src/coche-datos.js`; `herramientas/sonido/` genera `src/sonido-datos.js`.
 
 ## Créditos
@@ -15,10 +15,12 @@ Juego de coches 3D por turnos con un solo mando: contrarreloj en un circuito cor
 - three.js (MIT).
 
 ## De dónde sale la conducción
-El comportamiento busca el de los juegos arcade de contrarreloj, sobre todo los de coche que derrapa. No hay código ni archivos de ningún juego: solo física propia en `src/phys.js`, ajustada a medidas publicadas por aficionados.
-- Aceleración: tiempos 0-100, 0-200, 0-300 y 0-400 km/h de https://forum.maniaplanet.com/viewtopic.php?t=3385 (`node lab/medidas.mjs` los compara).
-- Turbo: 0-1000 km/h en 8,69 s con turbos seguidos (https://www.youtube.com/watch?v=CXagQQD9nls), que da 29 m/s² sobre el motor.
-- Volante: de recto a fondo en 0,05 s, https://www.trackmania.wiki/wiki/Turning_Rate. Al soltarlo se conserva el rumbo (`node tests/rumbo.mjs`).
-- Freno, agarre lateral según la velocidad y gravedad: https://github.com/ToothyDev/TrackManiaMaker (`data/physics/Stadium.json`, medido de repeticiones).
-- Cambios de marcha: https://sessiom.github.io/TrackmaniaSkills/
-- Derrape y vuelo: descripciones de jugadores (un toque lo inicia, girar más lo cierra, contravolante para salir, freno en el aire para parar el giro). Sin cifras publicadas: ajustado con `lab/tm.mjs`. A petición de Fernando, mantener el freno solo frena (`node tests/freno.mjs`) y el derrape acaba al soltar el volante.
+El coche se comporta como el de estadio de Trackmania Nations Forever. El código de `src/fuerzas.js` es propio y no hay archivos ni arte de ese juego; las fórmulas y los números son los que ha descrito y medido su comunidad:
+- Fórmulas de fuerzas: notas de [cheatoskar/trackmania-internals](https://github.com/cheatoskar/trackmania-internals) (CC BY 4.0) y [adonis-singh/TMNF-C](https://github.com/adonis-singh/TMNF-C) (MIT).
+- Números del coche (empuje por velocidad, tope de agarre, par de giro, freno, marchas, inercias): tabla publicada en [juanpagp/tmnf-physics](https://github.com/juanpagp/tmnf-physics) (MIT).
+- Comprobación: la carrera de pruebas grabada que publica [ToothyDev/TrackManiaMaker](https://github.com/ToothyDev/TrackManiaMaker). Con los mismos mandos, este coche se separa como mucho 1,3 km/h y 0,03 rad/s en los tramos comparados (`node tests/real.mjs`).
+- El derrape con freno sale solo de esos números: hace falta llevar más de medio segundo girando e ir a más de unos 210 km/h (`node lab/umbral.mjs`).
+
+Qué se comporta igual: motor a escalones, pausa al cambiar de marcha, volante, inercia del giro, freno que bloquea las ruedas, derrape, pérdida de tracción al ir cruzado, retención al soltar el gas (también en el aire), turbo, gravedad y freno en el aire.
+
+Qué es propio: el circuito, la suspensión, el looping (lleva al coche por el centro), la malla del salto, cómo se recoloca el coche al caerse, y los muros, que siguen las mismas reglas (absorben el golpe, rozan y frenan medio segundo) sobre una forma de coche más sencilla. No están el trompo parado con gas y freno a la vez ni otras superficies (hierba, tierra, hielo).
