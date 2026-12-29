@@ -85,7 +85,7 @@ export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
 }
 
 /** ¿Pasa otro tramo de la pista por donde iría un objeto? Ocupa de y0 a y1 en (x, z); s es el tramo al que pertenece. */
-export function estorba(tr, x, z, y0, y1, s, radio = HALF + 2, margen = 46) {
+export function estorba(tr, x, z, y0, y1, s, radio = (tr.half || HALF) + 2, margen = 46) {
   const { pts, N, length } = tr, r2 = radio * radio; for (let i = 0; i < N; i += 2) { const q = pts[i], dx = q.p[0] - x, dz = q.p[2] - z; if (dx * dx + dz * dz > r2) continue; let d = Math.abs(q.s - s); if (!tr.abierta) d = Math.min(d, length - d); if (d > margen && y1 > q.p[1] - 2.6 && y0 < q.p[1] + 7) return true; } return false;
 }
 
@@ -119,9 +119,11 @@ export function buildTrack(layout = LAYOUT, y0 = 14) {
   });
   // dónde se despega yendo a fondo (110 m/s), desde la cresta hasta caer: ahí el volante no manda, así que la trazada va recta
   for (let i = 1; i < N; i++) { const q = pts[i]; if (q.loop || q.vuela || q.gap || q.ku > -.0026 || Math.abs(q.kr) > .002) continue; const u = 110 / Math.hypot(1, q.t[1]); let y = q.p[1], vy = u * q.t[1]; for (let j = i; j < i + 160 && (abierta || j < N); j++) { const a = W(j), dt = a.len / u; if (a.loop) break; y += vy * dt; vy -= 25 * dt; a.vuela = 1; if (j > i + 6 && y <= W(j + 1).p[1]) { for (let k = 1; k < 6; k++) W(j + k).vuela = 1; break; } } }
-  const im = layout.findIndex(l => l[2] && l[2].meta), tr = { pts, length: s, N, layout, bordes, abierta, y0, error: abierta ? 0 : Math.hypot(...sub(fin, [0, y0, 0])) };
+  const im = layout.findIndex(l => l[2] && l[2].meta), tr = { pts, length: s, N, layout, bordes, abierta, y0, half: layout[0][2]?.ancho || HALF, calle: !!layout[0][2]?.calle, frena: !!(layout[0][2]?.frena || layout[0][2]?.calle), // las calles son más estrechas que la pista de siempre
+    error: abierta ? 0 : Math.hypot(...sub(fin, [0, y0, 0])) };
   tr.s0 = abierta ? 26 : 6; tr.meta = abierta ? pts[bordes[im]].s : s;
   // controles: repartidos y nunca en un salto ni en el looping
+  const fijos = layout[0][2]?.cps; if (fijos) { tr.cps = fijos.map(c => c[0]); tr.nombres = fijos.map(c => c[1]); return tr; } // controles puestos a mano, con nombre
   const n = Math.max(2, Math.min(4, Math.round((tr.meta - tr.s0) / 850))); tr.cps = [];
   for (let k = 1; k <= n; k++) { let x = tr.s0 + (tr.meta - tr.s0) * k / (n + 1), j = pts.findIndex(q => q.s >= x); for (let d = 0; d < 200; d++) { const q = [pts[j + d], pts[j - d]].find(q => q && !q.gap && !q.loop && !q.rampa && !q.malla && q.s > 80 && q.s < tr.meta - 80 && !estorba(tr, q.p[0], q.p[2], q.p[1] - 1, q.p[1] + 14, q.s, 2 * HALF + 4, 60)); if (q) { tr.cps.push(q.s); break; } } }
   tr.cps = tr.cps.filter((x, i, a) => !i || x - a[i - 1] > 120);

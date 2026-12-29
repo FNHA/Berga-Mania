@@ -3,7 +3,7 @@
 // siempre el mismo mapa en el mismo navegador.
 import { buildTrack, recorre, HALF } from './track.js';
 import * as F from './phys.js';
-import { PIEZA, PEDIBLES, choca } from './piezas.js';
+import { PIEZA, PEDIBLES, DEFRENAR, choca } from './piezas.js';
 
 export const dado = s => () => { s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 export const TEMAS = ['desierto', 'valle', 'costa', 'noche'];
@@ -37,15 +37,19 @@ function frases(r, e) {
     tirabuzon: () => [['S', 34, { turbo: 1 }], S([16, 26]), ['T', i(134, 150, 2), sg, i(8, 10)], S([40, 60])],
     espiral: () => { const v = r() < .3 ? 1.5 : 1, sube = alto > 27 ? -1 : 1; return [S([30, 44]), ['C', i(58, 70, 2), sg * v * 360, { peralte: i(12, 20), dy: sube * v * 14 }], S([26, 44])]; },
     baches: () => { const k = i(3, 5); return [['S', k * 20, { baches: k, alto: i(5, 8) / 10 }], S([56, 80])]; },
+    // las de frenar: curvas cerradas y sin peralte al final de una recta
+    angulo: () => [S([56, 110]), ['C', i(17, 23), sg * i(80, 105, 5), {}], S([24, 60])],
+    frenada: () => [S([80, 140]), ['C', i(17, 23), sg * i(140, 180, 5), {}], S([30, 60])],
+    quiebro: () => { const R = i(21, 27), a = i(46, 62, 2); return [S([60, 100]), ['C', R, sg * a, {}], S([4, 14]), ['C', R, -sg * a, {}], S([30, 56])]; },
     eses: () => { const R = i(68, 86, 2), a = i(28, 42, 2); return [['C', R, sg * a, { peralte: 6 }], ['C', R, -sg * 2 * a, { peralte: 8 }], ['C', R, sg * a, { peralte: 6 }], S([20, 40])]; },
   };
 }
-const PESO = { recta: 4, turbo: 8, rapida: 12, chicane: 8, media: 13, horquilla: 9, bol: 8, cuesta: 9, cresta: 7, salto: 12, gran: 9, looping: 9, tirabuzon: 9, espiral: 4, baches: 5, eses: 8 };
-const UNICO = { looping: 1, tirabuzon: 1, espiral: 1, gran: 1, baches: 1, cresta: 1, bol: 2, salto: 2, horquilla: 2, recta: 1, turbo: 2, cuesta: 2, media: 3, rapida: 3, chicane: 2, eses: 2 }; // cuántas veces puede salir como mucho sin haberla pedido
+const PESO = { recta: 4, turbo: 8, rapida: 12, chicane: 8, media: 13, horquilla: 9, bol: 8, cuesta: 9, cresta: 7, salto: 12, gran: 9, looping: 9, tirabuzon: 9, espiral: 4, baches: 5, eses: 8 }, PESOF = { angulo: 14, frenada: 11, quiebro: 10 };
+const UNICO = { looping: 1, tirabuzon: 1, espiral: 1, gran: 1, baches: 1, cresta: 1, bol: 2, salto: 2, horquilla: 2, recta: 1, turbo: 2, cuesta: 2, media: 3, rapida: 3, chicane: 2, eses: 2, angulo: 3, frenada: 2, quiebro: 2 }; // cuántas veces puede salir como mucho sin haberla pedido
 const LARGO = { ...PEDIBLES, recta: 65, rapida: 170, media: 215 };
 // cómo se siente cada pieza: emoción (0 a 1), velocidad con la que se sale (1 rápido, -1 lento) y familia
-const SENTIR = { recta: [.15, 1, 'n'], turbo: [.35, 1, 'n'], rapida: [.45, 1, 'c'], media: [.42, 0, 'c'], horquilla: [.5, -1, 'c'], bol: [.65, 0, 'c'], espiral: [.7, 0, 'c'], chicane: [.5, 0, 'z'], eses: [.5, 0, 'z'], cuesta: [.3, 1, 'r'], cresta: [.55, 1, 'a'], baches: [.4, 0, 'r'], salto: [.75, 1, 'a'], gran: [.95, 1, 'a'], looping: [.9, 1, 'g'], tirabuzon: [1, 1, 'g'] };
-const CUMBRE = /looping|tirabuzon|gran|salto/, LENTAS = /horquilla|media|bol|espiral|chicane|eses/;
+const SENTIR = { recta: [.15, 1, 'n'], turbo: [.35, 1, 'n'], rapida: [.45, 1, 'c'], media: [.42, 0, 'c'], horquilla: [.5, -1, 'c'], bol: [.65, 0, 'c'], espiral: [.7, 0, 'c'], chicane: [.5, 0, 'z'], eses: [.5, 0, 'z'], angulo: [.45, -1, 'f'], frenada: [.6, -1, 'f'], quiebro: [.55, -1, 'f'], cuesta: [.3, 1, 'r'], cresta: [.55, 1, 'a'], baches: [.4, 0, 'r'], salto: [.75, 1, 'a'], gran: [.95, 1, 'a'], looping: [.9, 1, 'g'], tirabuzon: [1, 1, 'g'] };
+const CUMBRE = /looping|tirabuzon|gran|salto/, LENTAS = /horquilla|media|bol|espiral|chicane|eses|angulo|frenada|quiebro/;
 // una buena vuelta engancha pronto, respira a media vuelta, y guarda lo más fuerte para el último tercio
 const curvaEmocion = x => .42 + .26 * Math.exp(-(((x - .16) / .1) ** 2)) + .5 * Math.exp(-(((x - .78) / .14) ** 2));
 /** Lo mal que casa un orden de piezas: cuanto menos, mejor se corre. */
@@ -54,7 +58,7 @@ export function coste(L) {
   for (let i = 0; i < n; i++) {
     const k = L[i], [e, , f] = SENTIR[k], x = (i + .5) / n, a = L[i - 1]; c += 3 * (e - curvaEmocion(x)) ** 2;
     if (a) {
-      const [, va, fa] = SENTIR[a]; if (a === k) c += 6; else if (f === fa && f !== 'n') c += f === 'c' ? 1 : 2.6; else if (f === 'n' && fa === 'n') c += 2.5;
+      const [, va, fa] = SENTIR[a]; if (a === k) c += 6; else if (f === fa && f !== 'n') c += f === 'c' ? 1 : f === 'f' ? .3 : 2.6; else if (f === 'n' && fa === 'n') c += 2.5;
       if (CUMBRE.test(k) && CUMBRE.test(a)) c += 4;                 // dos sustos seguidos se estorban
       if (/looping|tirabuzon|gran/.test(k) && va > 0) c -= .7;      // se llega lanzado
       if (va < 0 && !/turbo|salto|gran|looping|tirabuzon/.test(k)) c += .6; // después de lo lento, a correr
@@ -68,14 +72,14 @@ export function coste(L) {
   if (!LENTAS.test(L.slice(0, 3).join())) c += 1; return c;
 }
 /** Junta lo pedido con piezas de enlace hasta llenar la vuelta. `pide`: { looping: 2, bol: -1, … } (-1: que no salga). `resto`: 'sorpresa' o 'curvas'. */
-function saco(r, largo, pide, resto) {
-  const L = [], usos = {}, mete = k => { L.push(k); usos[k] = (usos[k] || 0) + 1; m += LARGO[k]; }; let m = 420; for (const k in pide) for (let i = 0; i < pide[k]; i++) mete(k);
+function saco(r, largo, pide, resto, ritmo) {
+  const L = [], usos = {}, mete = k => { L.push(k); usos[k] = (usos[k] || 0) + 1; m += LARGO[k]; }; let m = 420; for (const k in pide) for (let i = 0; i < pide[k]; i++) mete(k); { const F = Object.entries(PESOF).filter(([k]) => !pide[k]), hay = L.filter(k => DEFRENAR.test(k)).length, n = !F.length ? 0 : ritmo === 'tecnico' ? 4 + Math.floor(r() * 3) : ritmo === 'mixto' ? 1 + Math.floor(r() * 2) : 0; for (let i = hay; i < n; i++) { let x = r() * F.reduce((s, o) => s + o[1], 0), k = F[0][0]; for (const o of F) { x -= o[1]; if (x <= 0) { k = o[0]; break; } } mete(k); } }
   const pedidas = L.length, cumbres = () => L.filter(k => CUMBRE.test(k)).length, giros = () => L.filter(k => LENTAS.test(k) || k === 'rapida').length; largo = Math.max(largo, m + pedidas * 70);
   for (let t = 0; t < 60 && (m < largo - 60 || L.length < 2 * Math.max(0, ...Object.values(pide)) + (pedidas ? 1 : 0) || giros() < 3 || giros() < L.length * .34); t++) {
-    const falta = giros() < L.length * .34 || giros() < 3, op = Object.entries(PESO).filter(([k]) => !pide[k] && (usos[k] || 0) < UNICO[k] + (pedidas > 5 ? 2 : 0) && (resto !== 'curvas' || /recta|turbo|rapida|media|cuesta/.test(k)) && !(falta && !(LENTAS.test(k) || k === 'rapida')) && !(CUMBRE.test(k) && cumbres() >= 3) && !(k === 'espiral' && usos.bol)); if (!op.length) break;
+    const falta = giros() < L.length * .34 || giros() < 3, op = Object.entries(PESO).filter(([k]) => !pide[k] && (usos[k] || 0) < UNICO[k] + (pedidas > 5 ? 2 : 0) && (resto !== 'curvas' || /recta|turbo|rapida|media|cuesta/.test(k)) && !(falta && !(LENTAS.test(k) || k === 'rapida')) && !(CUMBRE.test(k) && cumbres() >= (ritmo === 'tecnico' ? 1 : 3)) && !(k === 'espiral' && usos.bol)); if (!op.length) break;
     let x = r() * op.reduce((s, o) => s + o[1], 0), k = op[0][0]; for (const o of op) { x -= o[1]; if (x <= 0) { k = o[0]; break; } } mete(k);
   }
-  const vistosas = () => L.filter(k => CUMBRE.test(k)).length; for (let t = 0; !pedidas && resto !== 'curvas' && vistosas() < 1 + (largo > 1750) && t < 20; t++) { const k = ['salto', 'looping', 'gran', 'tirabuzon'][Math.floor(r() * 4)]; if (!usos[k] && !(pide[k] < 0)) { const j = L.findIndex(x => /media|rapida|cuesta|recta/.test(x)); if (j >= 0) L.splice(j, 1); mete(k); } } return L;
+  const vistosas = () => L.filter(k => CUMBRE.test(k)).length; for (let t = 0; !pedidas && resto !== 'curvas' && vistosas() < (ritmo === 'tecnico' ? r() < .5 ? 1 : 0 : 1 + (largo > 1750)) && t < 20; t++) { const k = ['salto', 'looping', 'gran', 'tirabuzon'][Math.floor(r() * 4)]; if (!usos[k] && !(pide[k] < 0)) { const j = L.findIndex(x => /media|rapida|cuesta|recta/.test(x)); if (j >= 0) L.splice(j, 1); mete(k); } } return L;
 }
 /** Busca el orden que mejor se corre: parte de uno al azar y cambia parejas mientras mejore. */
 function ordena(r, L) {
@@ -83,11 +87,11 @@ function ordena(r, L) {
 }
 
 /** Un intento: piezas encadenadas o null si se queda sin sitio. */
-export function traza(r, largo = 1500, { pide = {}, resto = 'sorpresa' } = {}) {
+export function traza(r, largo = 1500, { pide = {}, resto = 'sorpresa', ritmo = 'fondo' } = {}) {
   const y0 = 13 + r() * 13, lay = [], pts = [], plan = [], pila = []; let p = [0, y0, 0], yaw = 0;
   const pon = (nom, pz) => { const q = recorre(pz, 0, p, yaw); if (q.pts.some(x => x.p[1] < (x.roll ? 11 : 7) || x.p[1] > 46 && !x.loop || Math.abs(x.p[0]) > 620 || Math.abs(x.p[2]) > 620) || choca(pts, q.pts)) return false; pila.push([pts.length, lay.length, p, yaw]); for (const x of q.pts) pts.push(x); p = q.p; yaw = q.yaw; plan.push([nom, lay.length, pz.length]); lay.push(...pz); return true; };
   const quita = () => { const [a, b, c, d] = pila.pop(); pts.length = a; lay.length = b; p = c; yaw = d; plan.pop(); };
-  const [L, c0] = ordena(r, saco(r, largo, pide, resto)); pon('salida', [['S', 60, { salida: 1 }]]); if (CUMBRE.test(L[0]) || L[0] === 'turbo' || pide.turbo < 0) pon('recta', [['S', 60]]); else pon('turbo', [['S', 36, { turbo: 1 }], ['S', 40]]);
+  const [L, c0] = ordena(r, saco(r, largo, pide, resto, ritmo)); const frena = L.some(k => DEFRENAR.test(k)); pon('salida', [['S', 60, { salida: 1, ...(frena ? { frena: 1 } : {}), ...(ritmo === 'tecnico' ? { ancho: 8 } : frena ? { ancho: 9 } : {}) }]]); if (CUMBRE.test(L[0]) || L[0] === 'turbo' || pide.turbo < 0) pon('recta', [['S', 60]]); else pon('turbo', [['S', 36, { turbo: 1 }], ['S', 40]]);
   let i = 0, gasto = 0; const base = pila.length;
   while (i <= L.length) {
     let ok = false; for (let k = 0; k < 9 && !ok; k++) ok = i < L.length ? pon(L[i], frases(r, { y: p[1] })[L[i]]()) : k ? false : pon('meta', [['S', 60], ['S', 210, { meta: 1 }]]);
@@ -101,9 +105,9 @@ export function traza(r, largo = 1500, { pide = {}, resto = 'sorpresa' } = {}) {
 
 /** Trazada de carrera: la línea con menos curvatura que cabe en la pista (de lejos a cerca, para que sea larga). */
 export function trazada(tr, margen = 2.4) {
-  const lim = HALF - margen, N = tr.N, L = tr.length; let q = null, d = null, h = 0;
+  const H = tr.half || HALF, lim = H - (H < HALF ? Math.min(margen, 1.9) : margen), N = tr.N, L = tr.length; let q = null, d = null, h = 0;
   const lee = s => { if (!d) return 0; const K = d.length, x = Math.max(0, Math.min(K - 1.001, s / L * N / h)), i = Math.floor(x), t = x - i, g = j => d[j < 0 ? 0 : j >= K ? K - 1 : j], a = g(i - 1), b = g(i), c = g(i + 1), e = g(i + 2); return Math.max(-lim, Math.min(lim, .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t * t * t))); };
-  for (const [paso, vueltas] of [[32, 150], [16, 120], [8, 60]]) {
+  for (const [paso, vueltas] of H < HALF ? [[16, 150], [8, 150], [4, 120], [2, 60]] : [[32, 150], [16, 120], [8, 60]]) { // en calles, curvas más cerradas y trazada más fina
     const K = Math.ceil(N / paso), n = new Float64Array(K), P = []; for (let k = 0; k < K; k++) { const a = tr.pts[Math.min(N - 1, k * paso)]; P.push(a); n[k] = lee(a.s); } d = n; h = paso; q = P;
     const ve = tr.abierta ? k => k < 0 ? 0 : k >= K ? K - 1 : k : k => (k + K) % K, X = P.map((a, k) => [a.p[0] + a.r[0] * n[k], a.p[1] + a.r[1] * n[k], a.p[2] + a.r[2] * n[k]]);
     for (let it = 0; it < vueltas; it++) for (let k = 0; k < K; k++) {
@@ -132,7 +136,8 @@ export const aFondo = tr => { const v = vuelta(tr, F.planea(tr, trazada(tr, 4.6)
 /** El tiempo de la casa: la mejor vuelta limpia entre unas cuantas trazadas y ritmos. Con ritmo 9 no levanta nunca el pie. */
 export function casa(tr) {
   const l = trazada(tr, 3); let m = null, mejor = null;
-  for (const [f, k] of [[1, 9], [.8, 9], [1, 1.1], [.6, 1.1], [1, .92], [.5, .85], [0, .75], [0, .6]]) {
+  if (tr.frena) for (const [f, k] of [[1, 1], [1, .95], [1, .9], [1, .86], [.9, .96], [.85, .86], [.6, .76], [0, .62], [0, .5]]) { if (m && k < .8) break; const v = vuelta(tr, F.planea(tr, s => l(s) * f, k), { max: m ? m.t : 75 }); if (v.caidas || v.golpes || m && v.t >= m.t) continue; m = v; mejor = [f, k]; } // aquí hay que frenar: se queda con el ritmo limpio más rápido
+  else for (const [f, k] of [[1, 9], [.8, 9], [1, 1.1], [.6, 1.1], [1, .92], [.5, .85], [0, .75], [0, .6]]) {
     if (m && k < 9) break; const plan = F.planea(tr, s => l(s) * f, k), v = vuelta(tr, plan, { max: m ? m.t : 75 }); if (v.caidas || v.golpes || m && v.t >= m.t) continue; m = v; mejor = [f, k];
   }
   const [f, k] = mejor || [0, .5], v = vuelta(tr, F.planea(tr, s => l(s) * f, k), { graba: 1 });
@@ -142,14 +147,16 @@ export function casa(tr) {
 export const medallas = t => [['💎', t], ['🥇', Math.ceil(t * 10.35) / 10], ['🥈', Math.ceil(t * 10.95) / 10], ['🥉', Math.ceil(t * 12.2) / 10]];
 
 /** Mapa nuevo por pasos: prueba trazados hasta dar con uno que el piloto acaba limpio, también yendo despacio. Cede el turno entre pruebas. */
-export function* pasos(semilla, { tema, largo, pide = {}, resto } = {}) {
+export function* pasos(semilla, { tema, largo, pide = {}, resto, ritmo = 'fondo' } = {}) {
+  if (ritmo === 'fondo' && Object.entries(pide).some(([k, x]) => x > 0 && DEFRENAR.test(k))) ritmo = 'mixto'; // si se pide una de frenar, no puede ser a fondo
   const r = dado(semilla), n = Object.values(pide).reduce((s, x) => s + Math.max(0, x), 0), pedido = Object.entries(pide).reduce((s, [k, x]) => s + Math.max(0, x) * LARGO[k], 0), tope = Math.max(35, 12 + pedido / 40); tema ||= TEMAS[Math.floor(r() * TEMAS.length)]; const nombre = nombreAzar(tema, r);
   for (let k = 0; k < 500; k++) {
-    const m = traza(r, largo || (resto === 'curvas' ? 2150 : 1950) + r() * (n ? 300 : 800), { pide, resto }); yield k; if (!m) continue;
+    const m = traza(r, largo || (resto === 'curvas' ? 2150 : 1950) + r() * (n ? 300 : 800), { pide, resto, ritmo }); yield k; if (!m) continue;
     const tr = buildTrack(m.layout, m.y0), lento = vuelta(tr, F.planea(tr, () => 0, .42), { gas: .8, max: tope * 1.9 }); yield k;
-    if (lento.caidas || lento.golpes > 1 || lento.t > tope * 1.86 || !aFondo(tr)) continue; yield k;
+    if (lento.caidas || lento.golpes > 1 || lento.t > tope * 1.86 || (tr.frena ? false : !aFondo(tr))) continue; yield k;
     const c = casa(tr); if (c.caidas || c.golpes || c.t < (n || resto === 'curvas' ? 18 : 21) || c.t > tope) continue;
-    return { semilla, nombre, tema, layout: m.layout, y0: m.y0, plan: m.plan, casa: c, intentos: k + 1 };
+    if (tr.frena) { yield k; const g = vuelta(tr, F.planea(tr, trazada(tr, 3), 9), { max: c.t + .6 }); if (g.t < c.t + .3 && g.t < 99) continue; } // si a fondo y contra los muros se tarda lo mismo, no sirve
+    return { semilla, nombre, tema, ritmo, layout: m.layout, y0: m.y0, plan: m.plan, casa: c, intentos: k + 1 };
   }
   return null;
 }

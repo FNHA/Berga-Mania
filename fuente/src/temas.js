@@ -21,6 +21,13 @@ export const TEMAS = {
     niebla: [.52, .78, .96], nieblaSol: [1.05, 1.0, .84], nieblaK: .00036, expo: .92,
     suelo: [0xf2dfb6, 0xe4c890, 0x7a9450], borde: ['#ff5a3c', '#fffaf0'], chapa: ['#f7f7f2', '#0f8fb8', '#ff7a4a'], neon: [0x20e6ff, 0x3a7bff, 0xff5fa8, 0xffc83a], arco: 0xff5fa8, asfalto: '#686c75', polvo: [.95, .86, .68], amplitud: 8, agua: 0,
   },
+  ciudad: { // Ingolstadt a media tarde
+    tinS: [-.015, .005, .045], tinL: [.045, .02, -.028], sombraNube: .30, neonPiso: .08, prado: 1,
+    nombre: 'Ciudad', sol: [-.55, .60, -.42], luz: [2.10, 1.70, 1.18], alto: [.30, .39, .58], bajo: [.34, .29, .22],
+    cenit: [.020, .13, .50], medio: [.10, .37, .90], horiz: [.72, .80, .86], halo: [1, .82, .52], nubes: [.50, [1.06, 1.04, 1.0], [.56, .62, .76]], monteC: [.30, .42, .44], monte: .05,
+    niebla: [.62, .74, .86], nieblaSol: [1.06, .92, .70], nieblaK: .00042, expo: .92,
+    suelo: [0x7f9a55, 0x93a862, 0x8d8778], borde: ['#d8232a', '#f7f5ee'], chapa: ['#f2f0e8', '#1d4f9c', '#c3142b'], neon: [0x3aa0ff, 0x6fd0ff, 0xff5a3a, 0xffc21a], arco: 0xffb020, asfalto: '#5f6068', polvo: [.66, .62, .55], amplitud: 0, agua: 3.4,
+  },
   noche: {
     tinS: [.01, -.01, .07], tinL: [.0, .01, .04], sombraNube: 0, neonPiso: .9, prado: 0,
     nombre: 'Noche', sol: [-.42, .52, -.60], luz: [.52, .68, 1.20], alto: [.18, .22, .46], bajo: [.12, .09, .17],

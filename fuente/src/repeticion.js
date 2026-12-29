@@ -1,6 +1,6 @@
 // La repetición: las mejores vueltas de todos a la vez, como si hubieran corrido juntos, con cámaras de televisión.
 import * as THREE from 'three';
-import { sampleAt, locate, hueco, estorba, HALF } from './track.js';
+import { sampleAt, locate, hueco, estorba } from './track.js';
 import { HC } from './medidas.js';
 import { E } from './fuerzas.js';
 const cl = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b - a) * k, sv = (dt, k) => 1 - Math.exp(-dt * k), V = () => new THREE.Vector3();
@@ -42,7 +42,7 @@ export class Repeticion {
   donde(t, v) { const g = this.lider.g, x = cl(t * 30, 0, g.length - 1.01), i = Math.floor(x), k = x - i; return v.set(lerp(g[i][0], g[i + 1][0], k), lerp(g[i][1], g[i + 1][1], k), lerp(g[i][2], g[i + 1][2], k)); }
   /** Sitio fijo junto a la pista a la altura `s`, o null si no cabe. */
   tripode(s, piso, { lado, fuera = 4, alto = 3.6 }) {
-    const { tr } = this, q = sampleAt(tr, s, Q); for (const [sg, d, h] of [[lado, fuera, alto], [-lado, fuera, alto], [lado, fuera + 6, alto + 5], [-lado, fuera + 6, alto + 5]]) { const x = q.p[0] + q.r[0] * sg * (HALF + d), z = q.p[2] + q.r[2] * sg * (HALF + d), y = q.p[1] + q.r[1] * sg * (HALF + d) + h; if (y < piso(x, z) + 1.6 || estorba(tr, x, z, y - 3, y + 3, s, HALF + 3, 60)) continue; return V().set(x, y, z); } return null;
+    const { tr } = this, q = sampleAt(tr, s, Q), HALF = tr.half || 10.5; if (tr.calle) fuera = Math.min(fuera, 1.2); for (const [sg, d, h] of [[lado, fuera, alto], [-lado, fuera, alto], [lado, fuera + 6, alto + 5], [-lado, fuera + 6, alto + 5]]) { const x = q.p[0] + q.r[0] * sg * (HALF + d), z = q.p[2] + q.r[2] * sg * (HALF + d), y = q.p[1] + q.r[1] * sg * (HALF + d) + h; if (y < piso(x, z) + 1.6 || estorba(tr, x, z, y - 3, y + 3, s, HALF + 3, 60)) continue; return V().set(x, y, z); } return null;
   }
   /** Elige la toma siguiente según lo que viene por delante. */
   elige(piso) {

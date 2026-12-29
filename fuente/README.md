@@ -48,11 +48,17 @@ Un salto mal apuntado te saca de la pista. El coche cae de verdad: choca contra 
 ## Barreras y saltos
 Hay barreras a los lados, hasta la altura que se ve. En los saltos no hay red: si apuntas mal, pasas por encima, te sales y vuelves al último sitio seguro. 
 
-## Volante: todo se puede correr a fondo
+## Ritmos: a fondo, mixto y de frenar
+Los circuitos y los mapas al azar tienen tres ritmos (`ritmo` en `src/mapas.js`): 🟢 a fondo, donde ninguna curva pide frenar; 🟡 mixto, con una o dos frenadas; y 🔴 de frenar, con cuatro o más (ángulo recto, horquilla cerrada y chicane lenta) y la pista algo más estrecha. En los dos últimos, ir contra el muro cuesta velocidad, y el generador descarta los trazados en los que ir a fondo rebotando saldría a cuenta. `herramientas/variedad.mjs` busca candidatos y mide cuánto le cuestan a una persona; `herramientas/reparte.mjs` los coloca en las copas.
+
+## Ingolstadt
+Circuito urbano de 2,3 km y 12 m de ancho por calles de Ingolstadt, el último de la Copa Berga. El dibujo de las calles y la planta de 559 casas salen de OpenStreetMap; 19 edificios del centro, del modelo LoD3 de la TUM; las alturas y colores del resto son inventados. El tramo largo de la orilla del Danubio está acortado unos 350 m. Los datos van en `src/ciudad-datos.js`, que solo se descarga al entrar en él, y los dibuja `src/ciudad.js`. Los guiones que los preparan están en `herramientas/ingolstadt/`.
+
+## Volante: los mapas 🟢 se corren a fondo
 El coche de referencia gira 48° por segundo a 400 km/h, y así las curvas de estos mapas no se pueden tomar sin frenar. Por eso, con el freno suelto, este gira hasta 145° por segundo también a tope de velocidad y agarra algo más (`E.fondo` en `src/fuerzas.js`): lo difícil es dosificar el volante. En llano se queda en unos 390 km/h (`E.viento`).
 - Palanca (`curva`): cerca del centro responde como siempre y el giro de más está al final del recorrido. Cruceta y teclas (`cruceta`): un toque gira como el coche de referencia y, si se mantiene, llega a tope en tres décimas.
 - El ajuste Normal, Alta o Máxima cambia cuánto hay que mover la palanca para llegar a tope y lo deprisa que cierra la cruceta. El coche puede lo mismo con los tres.
-- `node tests/gasafondo.mjs` corre los 30 circuitos sin soltar el gas ni frenar: con la trazada buena, con pilotos que tienen reflejos y pulso de persona (`lab/manos.mjs`) y solo con la cruceta (`lab/cruceta.mjs`, `lab/reactivo.mjs`).
+- `node tests/gasafondo.mjs` corre los circuitos 🟢 sin soltar el gas ni frenar: con la trazada buena, con pilotos que tienen reflejos y pulso de persona (`lab/manos.mjs`) y solo con la cruceta (`lab/cruceta.mjs`, `lab/reactivo.mjs`).
 
 ## Sin ayudas
 El coche no recibe nada que el jugador no haya mandado: ni guía al centro, ni imán, ni menos peso en el looping o el tirabuzón, ni enderezado al quedarse contra un muro (se sale marcha atrás, o con △ al último control). En el looping y el tirabuzón el asfalto se retuerce y cada eje lo pisa torcido; esos golpes no giran el volante por su cuenta (`rosca` en `src/phys.js`), y nada empuja al coche hacia el centro. Lo que hace que looping y tirabuzón se pasen con el volante recto es su forma (`rosca` en `src/track.js`): la marcha gira alrededor de un eje tumbado, así la pista solo se curva hacia arriba, y en el tirabuzón el asfalto se ahueca como un tubo. Hace falta velocidad: unos 180 km/h en el looping y 150 en el tirabuzón. `node tests/fisica.mjs` lo comprueba y `node lab/loopings.mjs` lo mide.
@@ -64,8 +70,8 @@ El coche no recibe nada que el jugador no haya mandado: ni guía al centro, ni i
 - En «Auto» mide lo que tarda la tarjeta gráfica y ajusta la nitidez poco a poco; solo si no basta baja la calidad.
 
 ## Pruebas (`tests/`)
-- Sin navegador: `piezas` (cada pieza con todos sus ajustes y mapas pedidos), `real` (el coche frente a una carrera real con los mismos mandos), `vuelo` (saltos, caídas y botes frente a un salto real y a la referencia), `gasafondo` (los 30 circuitos sin levantar), `freno`, `rumbo`, `fisica`, `caidas`, `pista`, `turnos`, `entrada` (mandos de PS4 y Xbox en Chrome, Firefox y Linux).
-- Con navegador: `partida` (una partida entera con mando), `copas` (copas, elegir circuitos, favoritos y volante), `editor` (sombras, récords, siguiente circuito, piezas, editor y enlaces), `ultimo` (cola de turnos con tres pilotos), `extras` (pilotos, salirse del mapa, marcador, repetición, premios, revancha y partida guardada), `sinred` (jugar con la red cortada), `version`, `sonido`, `marco`, `directo`. `PW` es la ruta de Playwright y `CHROME` la del navegador.
+- Sin navegador: `piezas` (cada pieza con todos sus ajustes y mapas pedidos), `real` (el coche frente a una carrera real con los mismos mandos), `vuelo` (saltos, caídas y botes frente a un salto real y a la referencia), `gasafondo` (los circuitos 🟢 sin levantar, y que en los demás haya que frenar), `freno`, `rumbo`, `fisica`, `caidas`, `pista`, `turnos`, `entrada` (mandos de PS4 y Xbox en Chrome, Firefox y Linux).
+- Con navegador: `partida` (una partida entera con mando), `ingolstadt` (el circuito urbano y su descarga), `copas` (copas, elegir circuitos, favoritos y volante), `editor` (sombras, récords, siguiente circuito, piezas, editor y enlaces), `ultimo` (cola de turnos con tres pilotos), `extras` (pilotos, salirse del mapa, marcador, repetición, premios, revancha y partida guardada), `sinred` (jugar con la red cortada), `version`, `sonido`, `marco`, `directo`. `PW` es la ruta de Playwright y `CHROME` la del navegador.
 - `partida` con `MANDO_REAL=1` usa un mando de PS4 virtual conectado al sistema (`mando-virtual.py`); se ejecuta en GitHub Actions, en Windows y en Linux, antes de publicar (flujo `previa`, rama `nueva`).
 - `lab/`: bancos de pruebas (`genera` y `novatos` para el generador, `mundo` y `juego` para fotos, `original` es la referencia para saltos y botes, `vuelos` lista los saltos de los circuitos, y los demás son de conducción). `herramientas/circuitos.mjs` elige los circuitos fijos.
 - Si cambia la conducción hay que subir `P.ver`: los récords viejos dejan de valer.
@@ -74,6 +80,7 @@ El coche no recibe nada que el jugador no haya mandado: ni guía al centro, ni i
 ## Créditos
 - Coche: adaptado (piezas quitadas, simplificado, pintura y kit de carreras nuevos) de [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), © 2024 Darmstadt Graphics Group GmbH, autor Eric Chadwick, licencia [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), a partir de un modelo de dominio público de Unity Fan.
 - Neumáticos: grabación de Landeplage (CC0) y golpe de Kenney (CC0), del Starter Kit Racing de Kenney. Motor: sintetizado con `herramientas/sonido/motor.c`.
+- Ingolstadt: calles y plantas de © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL), y edificios simplificados de [LOD3 Road Space Models](https://github.com/savenow/lod3-road-space-models/tree/main/models/building/lod3), de Benedikt Schwab y Thomas H. Kolbe (TUM), modelados sobre nubes de puntos de 3D Mapping Solutions, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). `src/ciudad-datos.js` es una adaptación y se comparte con esas mismas licencias.
 - Letra: [Barlow](https://github.com/jpt/barlow), © 2017 The Barlow Project Authors, licencia SIL OFL 1.1 (`src/fuentes/LICENCIA-OFL.txt`).
 - three.js (MIT).
 

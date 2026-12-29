@@ -1,0 +1,9 @@
+import fs from 'fs'; import { recorre, buildTrack } from '/home/claude/gasolina/src/track.js';
+const V = JSON.parse(fs.readFileSync('puntos.json')).map(([x, y, r]) => ({ x, z: -y, r })), G = 180 / Math.PI;
+const tang = (R, a) => { const { p } = recorre([['C', R, a]], 0); const yaw = -a / G; /* salida */ return Math.abs(p[0] / Math.sin(yaw)) ; }; // distancia de la entrada al vértice
+const L = []; let antes = 0; const leg = i => Math.hypot(V[i + 1].x - V[i].x, V[i + 1].z - V[i].z), rumbo = i => Math.atan2(V[i + 1].x - V[i].x, V[i + 1].z - V[i].z);
+for (let i = 0; i < V.length - 1; i++) { let t = 0, c = null; if (i < V.length - 2) { let d = rumbo(i + 1) - rumbo(i); d = ((d + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; const a = -d * G, A = Math.round(a * 100) / 100; if (Math.abs(A) > .4) { t = tang(V[i + 1].r, A); c = ['C', V[i + 1].r, A, {}]; } } const s = leg(i) - antes - t; console.log(i, 'recta', s.toFixed(1), c ? `curva R${c[1]} ${c[2]}°` : ''); L.push(['S', Math.round(s * 100) / 100, {}]); if (c) L.push(c); antes = t; }
+fs.writeFileSync('layout.json', JSON.stringify(L)); const e = recorre(L, 0, [V[0].x, 0, V[0].z], rumbo(0)).p, z = V.at(-1); console.log('fin', e.map(x => x.toFixed(1)), z, 'largo', recorre(L, 0).pts.length * 1.5);
+// eje de la calle en metros del plano, y cómo se pasa del plano al juego
+{ const L2 = L.map(l => [...l]); L2[0][2] = { salida: 1, ancho: 6, calle: 1 }; L2.at(-1)[1] -= 55; L2.push(['S', 170, { meta: 1 }]); /* sitio para frenar después de la meta */ const tr = buildTrack(L2, 0), th = rumbo(0), p0 = V[0], s = Math.sin(th), c = Math.cos(th);
+  const mundo = p => [p0.x + p[0] * c + p[2] * s, p0.z - p[0] * s + p[2] * c]; fs.writeFileSync('eje.json', JSON.stringify({ p0: [p0.x, p0.z], th, meta: tr.meta, s0: tr.s0, eje: tr.pts.filter((_, i) => i % 2 === 0).map(q => [...mundo(q.p).map(v => Math.round(v * 100) / 100), Math.round(q.s)]) })); fs.writeFileSync('layout2.json', JSON.stringify(L2)); }

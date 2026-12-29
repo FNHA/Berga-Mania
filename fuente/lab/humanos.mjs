@@ -14,8 +14,8 @@ export function piloto(tr, plan, { lat = .2, ruido = 1, modo = 'boton', estilo =
     if (t > n1) { n1 = t + .3; err += (gauss(r) * 1.2 * ruido - err) * .5; errV += (gauss(r) * .05 * ruido - errV) * .5; }
     // lo que cree que pasa ahora: ve con retraso y corrige de cabeza a medias
     const s = o.s + o.v * lat, giro = (o.giro || 0) * (lat * .8 + ANTICIPA), k0 = curva(s), psi = o.psi + giro - k0 * o.v * (lat * .8 + ANTICIPA), d = o.d + Math.sin(o.psi) * o.v * lat, v = Math.max(3, o.v);
-    let obj = err; const kF = curva(s + v * .55); if (Math.abs(kF) > 1 / 130 || Math.abs(k0) > 1 / 130) obj += Math.sign(kF || k0) * (Math.abs(k0) > 1 / 90 ? 4 : -3.5); // abre a la entrada, busca el interior
-    obj = clamp(obj, -7.5, 7.5); const pq = clamp((obj - d) / (.75 * v), -.22, .22);
+    const an = (tr.half || 10.5) / 10.5; let obj = err * an; const kF = curva(s + v * .55); if (Math.abs(kF) > 1 / 130 || Math.abs(k0) > 1 / 130) obj += Math.sign(kF || k0) * (Math.abs(k0) > 1 / 90 ? 4 : -3.5) * (an < 1 ? .32 : 1); // abre a la entrada, busca el interior
+    obj = clamp(obj, -7.5 * an, 7.5 * an); const pq = clamp((obj - d) / (.75 * v), -.22, .22);
     const al = v * v * curva(s + v * .10) + GANA * v * (pq - psi), cap = Math.max(12, o.amax || 45) * (o.dr > .5 ? 1.2 : 1), pide = clamp(al / cap, -1.4, 1.4) * (1 + gauss(r) * .02 * ruido);
     let st;
     if (modo === 'boton') { const on = dir ? Math.abs(pide) > .16 && Math.sign(pide) === dir : Math.abs(pide) > .36; if (!on && t - desde > .06) dir = 0; if (on && !dir && t - desde > .05) { dir = Math.sign(pide); desde = t; } st = dir; } else st = clamp(pide, -1, 1);
@@ -24,7 +24,7 @@ export function piloto(tr, plan, { lat = .2, ruido = 1, modo = 'boton', estilo =
       const h = horq.find(h => !h.hecho && s > h.s + (+process.env.ANT || -4) - v * .12 + errV * 160 && s < h.s + h.l * .3); if (h) { h.hecho = 1; if (v > 46) { toque = t; H = h; } }
       if (t < toque + .24) return { steer: H.sg, gas: 1, brake: t > toque + .04 ? 1 : 0, digital: dig };
       const hf = horq.find(h => !h.hecho && s > h.s - 75 && s < h.s); if (hf && v > (+process.env.VH || 78)) return { steer: st * .28, gas: 0, brake: 1, digital: dig };
-    } else if (estilo === 'frena') { const vm = plan.vm[sample(tr, s).i % tr.N] * prudencia * (1 + errV); if (e.v > vm + 3) frena = .1; if (frena > 0) { frena -= 1 / 240; return { steer: st, gas: 0, brake: 1, digital: dig }; } }
+    } else if (estilo === 'frena') { const vm = plan.vm[sample(tr, s).i % tr.N] * prudencia * (1 + errV); if (e.v > vm + (an < 1 ? 1 : 3)) frena = .1; if (frena > 0) { frena -= 1 / 240; return { steer: st, gas: 0, brake: 1, digital: dig }; } }
     return { steer: st, gas, brake, digital: dig };
   };
 }

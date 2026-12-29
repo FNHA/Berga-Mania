@@ -25,7 +25,7 @@ export function newCar(tr, s = tr.s0 ?? 6, v = 0) {
   const c = {
     p: [0, 0, 0], v: [0, 0, 0], q: [0, 0, 0, 1], w: [0, 0, 0], f: [0, 0, 1], u: [0, 1, 0], l: [1, 0, 0],
     i: 0, s, d: 0, h: 0, n: [0, 1, 0], vel: 0, t: 0, done: false, vuelta: 0,
-    abs: [0, 0, 0, 0], come: [0, 0, 0, 0], comp: [0, 0, 0, 0], toca: [1, 1, 1, 1], pie: [0, 1, 2, 3].map(() => [0, 0, 0]), F: [0, 0, 0], algo: 1, vez: 0, suelo: 4, air: false, airT: 0, golpeT: 9,
+    abs: [0, 0, 0, 0], come: [0, 0, 0, 0], comp: [0, 0, 0, 0], toca: [1, 1, 1, 1], pie: [0, 1, 2, 3].map(() => [0, 0, 0]), F: [0, 0, 0], algo: 1, vez: 0, suelo: 4, air: false, airT: 0, golpeT: 9, muroT: -9,
     e: nuevoEstado(), st: 0, gas: 0, brake: 0, delta: 0, beta: 0, giro: 0, dr: 0, drOn: 0, patina: [0, 0], amax: 45, frenoD: 0, aireG: 0,
     boostT: 0, hit: 0, raspa: 0, raspaLado: 0, landed: 0, fell: 0, ido: 0, idoG: 0, tierra: 0, moja: 0, chof: 0, pTierra: [0, 0, 0], fuera: 0, volcado: 0, parado: 0, marcha: 1, rpm: .2, cambio: 0, nc: 0,
     seguro: { s, v: 30 }, segT: 0, q2: null, T: hueco(), W: hueco(),
@@ -204,6 +204,7 @@ function choca(tr, c, T, dt) {
   }
   rosca = null; if (haySal) { const m = Math.hypot(sal[0], sal[1], sal[2]); if (m > .01) for (let i = 0; i < 3; i++) c.p[i] += sal[i] * (m - .01) / m; }
   if (muro) { c.raspa = 1; if (muro > 1.2) c.hit = muro; }
+  if (tr.frena && muro > 2.5 && !(c.t - c.muroT < .3)) { c.muroT = c.t; const k = 1 - Math.min(.62, muro * .036); for (let i = 0; i < 3; i++) c.v[i] *= k; } // donde hay que frenar, tomar la curva apoyado en el muro sale más caro que frenar a tiempo
   if (cae > 2.5 && c.golpeT > .09) { c.landed = cae; c.golpeT = 0; } c.suelo = suelo; if (volaba > .1 && suelo) c.vuelo = volaba;
   if (tr.suelo && tr.agua !== undefined && c.p[1] < tr.agua + .4) {
     const hondo = Math.min(1, (tr.agua + .4 - c.p[1]) / .8), k = 1 - Math.min(1, 3.4 * hondo * dt); if (!c.moja) { c.moja = 1; c.v[1] *= .15; c.chof = Math.max(5, Math.hypot(...c.v) * .3); c.pTierra = [c.p[0], tr.agua, c.p[2]]; }
@@ -245,7 +246,7 @@ export function planea(tr, trazada = () => 0, k = 1) {
   const N = tr.N, ve = tr.abierta ? i => i < 0 ? 0 : i >= N ? N - 1 : i : i => (i + N) % N, path = tr.pts.map(q => { const d = trazada(q.s); return [q.p[0] + q.r[0] * d, q.p[1] + q.r[1] * d, q.p[2] + q.r[2] * d]; });
   const kap = tr.pts.map((q, i) => { const w = 5, a = path[ve(i - w)], b = path[i], e = path[ve(i + w)], u = norm([b[0] - a[0], b[1] - a[1], b[2] - a[2]]), z = norm([e[0] - b[0], e[1] - b[1], e[2] - b[2]]), l = (Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) + Math.hypot(e[0] - b[0], e[1] - b[1], e[2] - b[2])) / 2; return dot([z[0] - u[0], z[1] - u[1], z[2] - u[2]], q.r) / l; });
   const vm = tr.pts.map((q, i) => { const kk = Math.abs(kap[i]); if (q.loop || q.gap || kk < 1e-4) return 150; let v = 14; while (v < 150 && v * kk < giroMax(v) * k * .97) v++; return v; });
-  for (let r = 0; r < 2; r++) for (let i = N - 1; i >= 0; i--) { const b = vm[ve(i + 1)]; vm[i] = Math.min(vm[i], Math.sqrt(b * b + 2 * 40 * tr.pts[i].len)); }
+  for (let r = 0; r < 2; r++) for (let i = N - 1; i >= 0; i--) { const b = vm[ve(i + 1)]; vm[i] = Math.min(vm[i], Math.sqrt(b * b + 2 * (tr.frena ? 27 : 40) * tr.pts[i].len)); }
   const d = tr.pts.map(q => trazada(q.s)), pe = d.map((_, i) => { const a = ve(i - 4), b = ve(i + 4); return (d[b] - d[a]) / Math.max(1, 8 * tr.pts[i].len); }), ks = kap.map((_, i) => { let x = 0; for (let j = -3; j <= 3; j++) x += kap[ve(i + j)]; return x / 7; });
   return { d, pe, kap: ks, vm };
 }
