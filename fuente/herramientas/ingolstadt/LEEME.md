@@ -11,7 +11,7 @@ Coordenadas: metros UTM 32 menos (678000, 5404000); en el juego, `x = este - 500
 4. `alturas.py` y `tejados.py`: altura de las casas por su sombra y color del tejado en la foto. `tira.py` saca la calle puesta en recto, para mirarla.
 
 ## ciudad/
-Por orden: `plantas.py` (plantas de las casas), `suelo.py` (franjas de suelo de cada calle), `foto.py` (foto del suelo sin sombras, tejados ni coches), `arboles.py` (copas vistas en la foto), `casas.py` (tejados por esqueleto recto y qué pared da a la calle), `tinte.py` (lo claro que es cada tramo de asfalto) y `exporta2.py` (escribe `src/ciudad-datos.js`).
+Por orden: `plantas.py` (plantas de las casas), `suelo.py` (franjas de suelo de cada calle), `foto.py` (foto del suelo sin sombras, tejados ni coches), `arboles.py` (copas vistas en la foto), `casas.py` (tejados por esqueleto recto y qué pared da a la calle), `tinte.py` (lo claro que es cada tramo de asfalto) `exporta2.py` (escribe `src/ciudad-datos.js`) y `despeja.py` (aparta coches, setos, verjas y postes que pisen la pista; usa `pista.json`, el trazado del juego: x, z, medio ancho y s de cada punto).
 - `eje.py`: el eje del circuito y el paso de `(s, d)` a metros y al revés.
 - `calles.py`: a mano, calle por calle, calzada, aceras, adoquines, marcas y flechas, leídas en la foto puesta en recto.
 - `fichas.py`: a mano, cómo es cada casa que se ve (plantas, color, ventanas, bajos y tejado). Lo que no se ha podido ver va con una paleta por defecto.
