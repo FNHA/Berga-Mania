@@ -1,7 +1,7 @@
 // El coche completo del juego, con los mismos mandos, frente a una carrera real de Trackmania Nations Forever: la vuelta de pruebas
 // que publica TrackManiaMaker (github.com/ToothyDev/TrackManiaMaker). Aquí solo hay unas cuantas medidas sueltas de ella.
-import * as F from '../src/phys.js'; import { llano } from '../lab/llano.mjs';
-let mal = 0; const ok = (c, t) => { console.log((c ? '✅ ' : '❌ ') + t); if (!c) mal++; };
+import * as F from '../src/phys.js'; import { E } from '../src/fuerzas.js'; import { llano } from '../lab/llano.mjs';
+E.puro = true; let mal = 0; const ok = (c, t) => { console.log((c ? '✅ ' : '❌ ') + t); if (!c) mal++; };
 // tecla pulsada: [desde, hasta] en segundos de carrera
 const GAS = [[0, 10.52], [12.66, 30]], FRENO = [[10.49, 12.70]], IZQ = [[17.27, 18.35], [18.55, 18.65], [18.89, 19.00], [19.21, 19.32], [19.51, 19.67], [19.74, 21.45]];
 const en = (L, t) => L.some(([a, b]) => t >= a - 1e-3 && t < b - 1e-3) ? 1 : 0;

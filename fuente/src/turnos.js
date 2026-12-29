@@ -33,7 +33,7 @@ export const orden = P => P.jug.map((_, i) => i).sort((a, b) => (P.m.j[a].best ?
 export const puesto = (P, i) => orden(P).indexOf(i) + 1;
 /** Reparte los puntos del mapa. Sin tiempo no se puntúa. */
 export function cierraMapa(P, oro = 0) {
-  if (P.m.cerrado) return orden(P); P.m.cerrado = true; const o = orden(P); o.forEach((i, k) => { const j = P.jug[i], b = P.m.j[i].best; j.ult = 0; if (b == null) return; j.ult = PUNTOS[k] ?? 1; j.puntos += j.ult; j.suma += b; if (k === 0) j.victorias++; if (oro && b <= oro) j.oro++; }); return o;
+  if (P.m.cerrado) return orden(P); P.m.cerrado = true; const o = orden(P); o.forEach((i, k) => { const j = P.jug[i], b = P.m.j[i].best; j.ult = 0; if (b == null) return; j.ult = PUNTOS[k] ?? 1; j.puntos += j.ult; j.suma += b; j.hechos = (j.hechos || 0) + 1; if (k === 0) j.victorias++; if (oro && b <= oro) j.oro++; }); return o;
 }
 export const final = P => P.jug.map((_, i) => i).sort((a, b) => P.jug[b].puntos - P.jug[a].puntos || P.jug[b].victorias - P.jug[a].victorias || P.jug[b].oro - P.jug[a].oro || P.jug[a].suma - P.jug[b].suma || a - b);
 export const quedan = P => P.n < P.mapas;

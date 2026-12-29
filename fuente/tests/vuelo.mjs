@@ -1,0 +1,47 @@
+// Saltos, vuelo, aterrizajes y botes: el coche del juego frente a un salto real de Trackmania Nations Forever y frente a la
+// referencia de lab/original.mjs. El salto real es de la vuelta de pruebas que publica TrackManiaMaker (github.com/ToothyDev/TrackManiaMaker):
+// sale de una rampa de 14° a 337 km/h, vuela 2,3 s y cae en llano a 36 m/s con el morro 17° hacia abajo. Aquí solo hay unas cuantas medidas sueltas.
+import * as F from '../src/phys.js'; import { E } from '../src/fuerzas.js'; import { llano } from '../lab/llano.mjs'; import { coche, paso, angulos } from '../lab/original.mjs';
+let mal = 0; const ok = (c, t) => { console.log((c ? '✅ ' : '❌ ') + t); if (!c) mal++; }, gr = Math.PI / 180, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], CM = [0, .4385, .2883];
+const mul = (a, b) => [a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1], a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0], a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3], a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2]];
+const eje = (q, x, y, z) => { const [a, b, d, e] = q; return [(1 - 2 * (b * b + d * d)) * x + 2 * (a * b - e * d) * y + 2 * (a * d + e * b) * z, 2 * (a * b + e * d) * x + (1 - 2 * (a * a + d * d)) * y + 2 * (b * d - e * a) * z, 2 * (a * d - e * b) * x + 2 * (b * d + e * a) * y + (1 - 2 * (a * a + b * b)) * z]; };
+/** El mismo coche en el juego (c) y en la referencia (o). Ángulos en grados: morro arriba +, lado izquierdo arriba +, morro a la izquierda +. v: [izquierda, arriba, adelante]; w en ejes del coche. */
+function dos({ alto, cab = 0, bal = 0, gui = 0, v, w = [0, 0, 0], abs = .2, suelo = false, tr = llano(9000, 1e6), s = 1500 }) {
+  const q0 = mul(mul([0, Math.sin(gui * gr / 2), 0, Math.cos(gui * gr / 2)], [Math.sin(-cab * gr / 2), 0, 0, Math.cos(cab * gr / 2)]), [0, 0, Math.sin(bal * gr / 2), Math.cos(bal * gr / 2)]), V = Math.hypot(...v), marcha = V > 85 ? 5 : V > 55 ? 4 : V > 40 ? 3 : V > 22 ? 2 : 1;
+  const o = coche({ p: [0, alto, 0], v, q: q0, abs, suelo }); o.w = [0, 1, 2].map(i => o.l[i] * w[0] + o.u[i] * w[1] + o.f[i] * w[2]); o.aire = [...w]; o.e.marcha = marcha; o.e.rpm = V * E.rel[marcha];
+  const c = F.newCar(tr, s, 0), T = F.newCar(tr, s, 0); c.q = mul(T.q, q0); for (let i = 0; i < 3; i++) { c.p[i] = T.p[i] + T.u[i] * (alto - F.P.hc); c.v[i] = T.l[i] * v[0] + T.u[i] * v[1] + T.f[i] * v[2]; } c.e.marcha = marcha; c.e.rpm = o.e.rpm; c.vel = V;
+  c.l = eje(c.q, 1, 0, 0); c.u = eje(c.q, 0, 1, 0); c.f = eje(c.q, 0, 0, 1); for (let i = 0; i < 3; i++) c.w[i] = c.l[i] * w[0] + c.u[i] * w[1] + c.f[i] * w[2]; c.abs = [abs, abs, abs, abs]; if (!suelo) { c.toca = [0, 0, 0, 0]; c.suelo = 0; c.algo = 0; c.air = true; c.airT = 1; c.aireG = -w[1]; }
+  const vj = () => { const x = dot(c.f, T.u), y = dot(c.l, T.u); return { alto: dot(c.p.map((e, i) => e - T.p[i]), T.u) + F.P.hc, morro: Math.asin(x) / gr, inclina: Math.asin(y) / gr, rumbo: Math.atan2(dot(c.f, T.l), dot(c.f, T.f)) / gr, kmh: Math.hypot(...c.v) * 3.6, w: dot(c.w, c.l) }; };
+  const vo = () => ({ alto: o.p[1], morro: Math.asin(o.f[1]) / gr, inclina: Math.asin(o.l[1]) / gr, rumbo: Math.atan2(o.f[0], o.f[2]) / gr, kmh: Math.hypot(...o.v) * 3.6, w: angulos(o).w[0] });
+  const M = [{ p: [0, 0, 0], n: [0, 1, 0] }]; let t = 0; return { o, c, T, vj, vo, corre(dt, m, mundo = M) { t += dt; while (mundo && o.t < t - 1e-6) paso(o, m, mundo); while (c.t < t - 1e-6) F.step(tr, c, { digital: false, steer: 0, gas: 1, brake: 0, ...m }); } };
+}
+E.puro = true; // el coche de referencia, sin el giro de más
+{ // ---------- el salto real: vuelo ----------
+  const cu = Math.atan(.25), N = 900, pts = Array.from({ length: N }, (_, i) => ({ p: [0, 100 + i * 1.5 * Math.sin(cu), i * 1.5 * Math.cos(cu)], t: [0, Math.sin(cu), Math.cos(cu)], up: [0, Math.cos(cu), -Math.sin(cu)], r: [-1, 0, 0], s: i * 1.5, len: 1.5, kr: 0, ku: 0, tw: 0, gap: i * 1.5 >= 600 ? 1 : 0, boost: 0, loop: 0, rampa: 0, malla: 0 })), tr = { pts, N, length: 1e9, half: 1e6, bordes: [], layout: [], suelo: () => -1e5 };
+  // t desde el borde -0,2 s; metros recorridos, altura ganada, km/h, morro y giro del morro (rad/s, hacia abajo +)
+  const REAL = [[.3, 27.18, 6.68, 333.9, 12.2, .29], [.6, 54.2, 11.59, 326, 7.4, .27], [1, 89.85, 14.70, 318.3, 0, .24], [1.4, 125.09, 13.56, 316.7, -4, .23], [1.8, 159.91, 8.58, 318, -9, .21], [2.2, 194.32, -.31, 323.1, -13.6, .19], [2.5, 219.86, -9.53, 329.3, -16.8, .18]];
+  const c = F.newCar(tr, 600 - 18.64 / Math.cos(cu) + .2883, 336.6 / 3.6), p0 = c.p.map((x, i) => x - c.u[i] * CM[1] - c.f[i] * CM[2]); let d = 0, h = 0, v = 0, m = 0, g = 0;
+  for (const [t, x, y, kmh, morro, w] of REAL) { while (c.t < t - 1e-6) F.step(tr, c, { gas: 1, brake: 0, steer: 0, digital: false }); const p = c.p.map((e, i) => e - c.u[i] * CM[1] - c.f[i] * CM[2]); d = Math.max(d, Math.abs(p[2] - p0[2] - x)); h = Math.max(h, Math.abs(p[1] - p0[1] - y)); v = Math.max(v, Math.abs(Math.hypot(...c.v) * 3.6 - kmh)); m = Math.max(m, Math.abs(Math.asin(c.f[1]) / gr - morro)); g = Math.max(g, Math.abs(dot(c.w, c.l) - w)); }
+  ok(d < .8 && h < .5 && v < 1.5 && m < 4 && g < .05, `el vuelo real, 220 m y 2,3 s en el aire: se separa como mucho ${d.toFixed(2)} m de largo, ${h.toFixed(2)} m de alto, ${v.toFixed(1)} km/h, ${m.toFixed(1)}° de morro y ${g.toFixed(3)} rad/s`);
+}
+{ // ---------- el salto real: caída y bote ----------
+  // cada 0,1 s desde el último dato en el aire: altura, morro, inclinación y km/h. Un bote así depende de décimas de milímetro: se prueba con las
+  // medidas movidas dentro de lo que redondea la grabación y se mira si alguna repite la caída entera
+  const REAL = [[9.46, 5, -.4, 307.3], [9.64, 13.5, .1, 308.9], [9.68, 14.6, 1.1, 310.1], [9.59, 10.2, 1.3, 311.4], [9.39, .7, .8, 313.5], [9.41, -1.7, -.4, 316.1], [9.36, .6, -.2, 318.6]]; let s = 11, mejor = null; const az = () => (s = s * 16807 % 2147483647) / 1073741823.5 - 1, sube = [];
+  for (let n = 0; n < 400; n++) {
+    const cab = -16.8 + az() * .05, sue = 9.342 + az() * .01, d = dos({ alto: 11.18 - sue + CM[1] * Math.cos(cab * gr) + CM[2] * Math.sin(cab * gr) + az() * .005, cab, bal: az() * .25, v: [-.11, -34.43 + az() * .05, 84.81 + az() * .1], w: [.18 + az() * .003, az() * .003, az() * .004] }), e = [0, 0, 0, 0]; let mm = 0;
+    for (const r of REAL) { d.corre(.1, {}, null); const a = d.vj(), x = [a.alto + sue - CM[1] * Math.cos(a.morro * gr) - CM[2] * Math.sin(a.morro * gr), a.morro, a.inclina, a.kmh]; for (let k = 0; k < 4; k++) e[k] = Math.max(e[k], Math.abs(x[k] - r[k])); mm = Math.max(mm, a.morro); } sube.push(mm); if (!mejor || e[1] + e[2] < mejor[1] + mejor[2]) mejor = e;
+  }
+  sube.sort((a, b) => a - b); ok(mejor[0] < .05 && mejor[1] < 2 && mejor[2] < 1.2 && mejor[3] < 3, `la caída real a 36 m/s, repetida: 0,7 s de rebote con diferencias máximas de ${mejor[0].toFixed(3)} m de alto, ${mejor[1].toFixed(1)}° de morro, ${mejor[2].toFixed(1)}° de inclinación y ${mejor[3].toFixed(1)} km/h`);
+  ok(sube[0] < 16 && sube[399] < 20, `en esa caída el morro sube entre ${sube[0].toFixed(1)}° y ${sube[399].toFixed(1)}° según las décimas; en la grabada, 14,6°`);
+}
+{ // ---------- batería contra la referencia ----------
+  const h = .65, L = [['plano, cae 1 m a 100', { alto: h + 1, v: [0, 0, 27.8] }], ['plano, cae 3 m a 300', { alto: h + 3, v: [0, 0, 83] }], ['plano, a 20 m/s', { alto: h + .3, v: [0, -20, 70] }], ['morro 10° abajo', { alto: h + .6, cab: -10, v: [0, -12, 69] }], ['morro 15° arriba', { alto: h + .7, cab: 15, v: [0, -12, 69] }], ['inclinado 12°', { alto: h + .5, bal: 12, v: [0, -10, 69] }], ['inclinado 40°', { alto: h + 1.1, bal: 40, v: [0, -8, 41] }], ['cruzado 20°', { alto: h + .4, gui: 20, v: [0, -8, 69] }], ['girando y morro abajo', { alto: h + 1, cab: -8, v: [0, -8, 69], w: [.2, 1.5, 0] }],
+    ['en el aire, volante suelto', { alto: 60, v: [0, 5, 80], w: [.3, .8, .2] }], ['en el aire, volante hacia donde ya gira', { alto: 60, v: [0, 5, 80], w: [.3, .8, .2] }, { steer: -1 }], ['en el aire, volante al contrario', { alto: 60, v: [0, 5, 80], w: [.3, .8, .2] }, { steer: 1 }], ['en el aire, con freno', { alto: 60, v: [0, 5, 80], w: [.8, .8, .2] }, { brake: 1 }], ['en el aire, sin gas', { alto: 60, v: [0, 5, 80], w: [.3, 0, 0] }, { gas: 0 }]];
+  for (const [n, o, m] of L) { const d = dos(o), x = { alto: 0, morro: 0, inclina: 0, rumbo: 0, kmh: 0 }; for (let k = 0; k < 12; k++) { d.corre(.1, { gas: 1, ...m }); const a = d.vo(), b = d.vj(); for (const e in x) x[e] = Math.max(x[e], Math.abs(a[e] - b[e])); } ok(x.alto < .05 && x.morro < 1 && x.inclina < 1.5 && x.rumbo < 1 && x.kmh < 2, `${n}: diferencia máxima en 1,2 s ${x.alto.toFixed(2)} m, morro ${x.morro.toFixed(1)}°, inclinación ${x.inclina.toFixed(1)}°, rumbo ${x.rumbo.toFixed(1)}°, ${x.kmh.toFixed(1)} km/h`); }
+}
+{ // ---------- lo que se nota al jugar ----------
+  const a = dos({ alto: 60, v: [0, 5, 80], w: [.4, 0, 0] }), b = dos({ alto: 60, v: [0, 5, 80], w: [.4, 0, 0] }); a.corre(1, {}, null); b.corre(1, { brake: 1 }, null); ok(a.vj().morro < -18 && Math.abs(b.vj().morro) < .3, `en el aire el morro va cayendo (${a.vj().morro.toFixed(0)}° en 1 s) y el freno lo para en seco (${b.vj().morro.toFixed(1)}°)`);
+  const c = dos({ alto: 200, v: [0, 0, 100] }), d = dos({ alto: 200, v: [0, 0, 100] }); c.corre(1, {}, null); d.corre(1, { gas: 0 }, null); const vh = x => Math.hypot(x.c.v[0], x.c.v[2]) * 3.6; ok(vh(c) > 345 && vh(d) < 275, `con gas se conserva la velocidad en el aire (${vh(c) | 0} de 360 km/h en 1 s); soltarlo frena (${vh(d) | 0})`);
+}
+console.log('fallos', mal); process.exit(mal ? 1 : 0);

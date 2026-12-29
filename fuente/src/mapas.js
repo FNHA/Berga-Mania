@@ -1,5 +1,6 @@
-// Generador de mapas: encadena piezas al azar de salida a meta, sin que la pista se cruce consigo misma, y comprueba
-// con el piloto automático que se puede acabar. La misma semilla da siempre el mismo mapa en el mismo navegador.
+// Generador de mapas: encadena piezas al azar de salida a meta, sin que la pista se cruce consigo misma, y comprueba con el
+// piloto automático que se puede acabar yendo despacio y que se puede correr entero sin soltar el gas. La misma semilla da
+// siempre el mismo mapa en el mismo navegador.
 import { buildTrack, recorre, HALF } from './track.js';
 import * as F from './phys.js';
 import { PIEZA, PEDIBLES, choca } from './piezas.js';
@@ -24,19 +25,19 @@ function frases(r, e) {
     recta: () => [S([40, 90])],
     turbo: () => [['S', 36, { turbo: 1 }], S([30, 60])],
     rapida: () => [['C', i(92, 130, 2), sg * i(35, 100, 5), { peralte: i(8, 20) }], S([16, 40])],
-    chicane: () => { const R = i(74, 96, 2), a = i(35, 60, 5); return [['C', R, sg * a, { peralte: i(5, 10) }], ['C', R, -sg * a, { peralte: i(5, 10) }], S([20, 40])]; },
-    media: () => [S([36, 60]), ['C', i(60, 80, 2), sg * i(60, 130, 5), { peralte: i(5, 14) }], S([20, 40])],
-    horquilla: () => [S([56, 80]), ['C', i(44, 54, 2), sg * i(120, 180, 5), { peralte: i(5, 12) }], S([24, 44])],
+    chicane: () => { const R = i(78, 100, 2), a = i(35, 60, 5); return [['C', R, sg * a, { peralte: i(5, 10) }], ['C', R, -sg * a, { peralte: i(5, 10) }], S([20, 40])]; },
+    media: () => [S([40, 66]), ['C', i(62, 86, 2), sg * i(60, 130, 5), { peralte: i(5, 14) }], S([20, 40])],
+    horquilla: () => [S([60, 86]), ['C', i(50, 60, 2), sg * i(120, 180, 5), { peralte: i(5, 12) }], S([24, 44])],
     bol: () => { const a = i(160, 270, 10), sube = alto > 24 ? -1 : alto < 19 ? 1 : sg, R = i(68, 88, 2); return [S([30, 50]), ['C', R, sg * a, { peralte: i(28, 38), dy: sube * i(9, 13) }], S([24, 44])]; },
-    cuesta: () => { const L = i(90, 140, 5), m = Math.min(12, suave(L, 88)), d = (alto > 30 ? -1 : alto < 16 ? 1 : sg) * n(.6, 1) * m; return [['S', L, { dy: Math.round(d * 10) / 10 }]]; },
-    cresta: () => { const L = i(56, 70, 2), h = n(3.2, 4.6); return [['S', L, { dy: Math.round(h * 10) / 10 }], ['S', L + 14, { dy: -Math.round(h * 10) / 10 }], S([30, 50])]; },
+    cuesta: () => { const L = i(90, 140, 5), m = Math.min(12, suave(L, 104)), d = (alto > 30 ? -1 : alto < 16 ? 1 : sg) * n(.6, 1) * m; return [['S', L, { dy: Math.round(d * 10) / 10 }]]; },
+    cresta: () => { const L = i(56, 70, 2), h = n(3.2, 4.6); return [['S', L, { dy: Math.round(h * 10) / 10 }], ['S', L + 14, { dy: -Math.round(h * 10) / 10 }], S([70, 96])]; },
     salto: () => [['S', 36, { turbo: 1 }], S([26, 40]), ['R', 40, i(9, 13) / 10], ['G', i(22, 30, 2), -i(12, 18) / 10], ['L', i(100, 114, 2), -i(38, 52) / 10], S([50, 70])],
     gran: () => [['S', 36, { turbo: 1 }], S([26, 36]), ['R', 44, i(14, 18) / 10], ['G', i(40, 52, 2), -i(50, 80) / 10], ['L', 130, -i(50, 64) / 10], S([70, 90])],
     looping: () => [['S', 34, { turbo: 1 }], S([14, 26]), ['O', i(24, 28), sg * 27], S([90, 110])],
     tirabuzon: () => [['S', 34, { turbo: 1 }], S([16, 26]), ['T', i(134, 150, 2), sg, i(8, 10)], S([40, 60])],
     espiral: () => { const v = r() < .3 ? 1.5 : 1, sube = alto > 27 ? -1 : 1; return [S([30, 44]), ['C', i(58, 70, 2), sg * v * 360, { peralte: i(12, 20), dy: sube * v * 14 }], S([26, 44])]; },
-    baches: () => { const k = i(3, 5); return [['S', k * 20, { baches: k, alto: i(6, 9) / 10 }], S([24, 40])]; },
-    eses: () => { const R = i(62, 78, 2), a = i(28, 42, 2); return [['C', R, sg * a, { peralte: 6 }], ['C', R, -sg * 2 * a, { peralte: 8 }], ['C', R, sg * a, { peralte: 6 }], S([20, 40])]; },
+    baches: () => { const k = i(3, 5); return [['S', k * 20, { baches: k, alto: i(5, 8) / 10 }], S([56, 80])]; },
+    eses: () => { const R = i(68, 86, 2), a = i(28, 42, 2); return [['C', R, sg * a, { peralte: 6 }], ['C', R, -sg * 2 * a, { peralte: 8 }], ['C', R, sg * a, { peralte: 6 }], S([20, 40])]; },
   };
 }
 const PESO = { recta: 4, turbo: 8, rapida: 12, chicane: 8, media: 13, horquilla: 9, bol: 8, cuesta: 9, cresta: 7, salto: 12, gran: 9, looping: 9, tirabuzon: 9, espiral: 4, baches: 5, eses: 8 };
@@ -107,7 +108,7 @@ export function trazada(tr, margen = 2.4) {
     const ve = tr.abierta ? k => k < 0 ? 0 : k >= K ? K - 1 : k : k => (k + K) % K, X = P.map((a, k) => [a.p[0] + a.r[0] * n[k], a.p[1] + a.r[1] * n[k], a.p[2] + a.r[2] * n[k]]);
     for (let it = 0; it < vueltas; it++) for (let k = 0; k < K; k++) {
       const a = P[k]; let v = 0;
-      if (!(a.loop || a.gap || a.malla)) { const e = X[ve(k - 2)], f = X[ve(k - 1)], g = X[ve(k + 1)], i = X[ve(k + 2)]; for (let j = 0; j < 3; j++) v += ((4 * (f[j] + g[j]) - e[j] - i[j]) / 6 - a.p[j]) * a.r[j]; v = n[k] + (v - n[k]) * 1.25; v = v < -lim ? -lim : v > lim ? lim : v; }
+      if (!(a.loop || a.gap || a.malla || a.vuela)) { const e = X[ve(k - 2)], f = X[ve(k - 1)], g = X[ve(k + 1)], i = X[ve(k + 2)]; for (let j = 0; j < 3; j++) v += ((4 * (f[j] + g[j]) - e[j] - i[j]) / 6 - a.p[j]) * a.r[j]; v = n[k] + (v - n[k]) * 1.25; const m = a.boost ? Math.min(lim, 4.4) : lim; v = v < -m ? -m : v > m ? m : v; } // las flechas se pisan
       n[k] = v; for (let j = 0; j < 3; j++) X[k][j] = a.p[j] + a.r[j] * v;
     }
   }
@@ -126,25 +127,27 @@ export function vuelta(tr, plan, { gas = 1, graba = 0, max = 75 } = {}) {
   return { t: c.done ? Math.round(c.t * 1000) / 1000 : 99, golpes, peor, caidas: c.fell, cae, cp, ghost: g };
 }
 
-/** El tiempo de la casa: la mejor vuelta limpia entre unas cuantas trazadas y ritmos. */
+/** ¿Se puede correr sin soltar el gas ni acercarse a menos de unos 4 m de los muros? Así queda sitio para manos humanas. */
+export const aFondo = tr => { const v = vuelta(tr, F.planea(tr, trazada(tr, 4.6), 9)); return !v.golpes && !v.caidas && v.t < 99; };
+/** El tiempo de la casa: la mejor vuelta limpia entre unas cuantas trazadas y ritmos. Con ritmo 9 no levanta nunca el pie. */
 export function casa(tr) {
   const l = trazada(tr, 3); let m = null, mejor = null;
-  for (const [f, k] of [[.5, 1], [0, 1], [1, 1], [.5, 1.07], [1, 1.09], [0, .94], [.3, .88]]) {
-    if (m && k < 1) break; const plan = F.planea(tr, s => l(s) * f, k), v = vuelta(tr, plan, { max: m ? m.t : 75 }); if (v.caidas || v.golpes || m && v.t >= m.t) continue; m = v; mejor = [f, k];
+  for (const [f, k] of [[1, 9], [.8, 9], [1, 1.1], [.6, 1.1], [1, .92], [.5, .85], [0, .75], [0, .6]]) {
+    if (m && k < 9) break; const plan = F.planea(tr, s => l(s) * f, k), v = vuelta(tr, plan, { max: m ? m.t : 75 }); if (v.caidas || v.golpes || m && v.t >= m.t) continue; m = v; mejor = [f, k];
   }
-  const [f, k] = mejor || [0, .8], v = vuelta(tr, F.planea(tr, s => l(s) * f, k), { graba: 1 });
+  const [f, k] = mejor || [0, .5], v = vuelta(tr, F.planea(tr, s => l(s) * f, k), { graba: 1 });
   return { t: v.t, cp: v.cp, ghost: v.ghost, golpes: v.golpes, caidas: v.caidas, cae: v.cae, f, k };
 }
 /** Medallas a partir del tiempo de la casa; ganar a la casa es el diamante. */
-export const medallas = t => [['💎', t], ['🥇', Math.ceil(t * 10.6) / 10], ['🥈', Math.ceil(t * 11.7) / 10], ['🥉', Math.ceil(t * 13.5) / 10]];
+export const medallas = t => [['💎', t], ['🥇', Math.ceil(t * 10.35) / 10], ['🥈', Math.ceil(t * 10.95) / 10], ['🥉', Math.ceil(t * 12.2) / 10]];
 
 /** Mapa nuevo por pasos: prueba trazados hasta dar con uno que el piloto acaba limpio, también yendo despacio. Cede el turno entre pruebas. */
 export function* pasos(semilla, { tema, largo, pide = {}, resto } = {}) {
   const r = dado(semilla), n = Object.values(pide).reduce((s, x) => s + Math.max(0, x), 0), pedido = Object.entries(pide).reduce((s, [k, x]) => s + Math.max(0, x) * LARGO[k], 0), tope = Math.max(35, 12 + pedido / 40); tema ||= TEMAS[Math.floor(r() * TEMAS.length)]; const nombre = nombreAzar(tema, r);
   for (let k = 0; k < 500; k++) {
-    const m = traza(r, largo || (resto === 'curvas' ? 1750 : 1500) + r() * (n ? 300 : 750), { pide, resto }); yield k; if (!m) continue;
-    const tr = buildTrack(m.layout, m.y0), lento = vuelta(tr, F.planea(tr, () => 0, .72), { gas: .8, max: tope * 1.75 }); yield k;
-    if (lento.caidas || lento.golpes > 1 || lento.t > tope * 1.72) continue;
+    const m = traza(r, largo || (resto === 'curvas' ? 2150 : 1950) + r() * (n ? 300 : 800), { pide, resto }); yield k; if (!m) continue;
+    const tr = buildTrack(m.layout, m.y0), lento = vuelta(tr, F.planea(tr, () => 0, .42), { gas: .8, max: tope * 1.9 }); yield k;
+    if (lento.caidas || lento.golpes > 1 || lento.t > tope * 1.86 || !aFondo(tr)) continue; yield k;
     const c = casa(tr); if (c.caidas || c.golpes || c.t < (n || resto === 'curvas' ? 18 : 21) || c.t > tope) continue;
     return { semilla, nombre, tema, layout: m.layout, y0: m.y0, plan: m.plan, casa: c, intentos: k + 1 };
   }

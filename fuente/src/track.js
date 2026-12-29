@@ -1,7 +1,7 @@
 // Circuito: piezas encadenadas -> muestras cada ~1,5 m con posición, tangente, arriba y derecha.
 // Curvas con entrada y salida progresivas. Puede ser cerrado (se cierra solo ajustando dos rectas libres) o ir de salida a meta.
 export const STEP = 1.5, HALF = 10.5;
-const RAD = Math.PI / 180;
+const RAD = Math.PI / 180, PERALTE = .00056; // lo que puede subir el borde por metro cuadrado de entrada sin despegar las ruedas a 430 km/h
 const sm5 = t => t * t * t * (t * (6 * t - 15) + 10);
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -52,24 +52,26 @@ export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
   const pts = [], bordes = [];
   let p = p0, yaw = yaw0, pz = 0;
   const fwd = y => [Math.sin(y), 0, Math.cos(y)], der = y => [-Math.cos(y), 0, Math.sin(y)];
-  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, roll: 0, cv: 0, pz, ...o });
+  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, vuela: 0, roll: 0, cv: 0, pz, ...o });
   layout.forEach(([k, a, b, c], idx) => {
     bordes.push(pts.length); pz = idx;
     if (k === 'S' || k === 'R' || k === 'G' || k === 'L') {
       const o = (k === 'S' ? b : {}) || {}, dy = k === 'S' ? (o.dy || 0) : b, L = Math.max(3, a), R0 = layout[idx - 1], joroba = k === 'G' ? (2 * R0[2] / R0[1] - dy / L) * L / Math.PI : 0, n = Math.max(2, Math.round(L / STEP)), p0 = p, f = fwd(yaw);
       for (let i = 0; i < n; i++) {
         const t = i / n; let h = k === 'R' ? dy * t * t : k === 'L' ? dy * (2 * t - t * t) : k === 'G' ? dy * t + Math.sin(Math.PI * t) * joroba : dy * sm5(t);
-        if (o.baches) h += o.alto * .5 * (1 - Math.cos(2 * Math.PI * o.baches * t)) * sm5(clamp(Math.min(t, 1 - t) * o.baches, 0, 1));
+        if (o.baches) h += o.alto * .2 * (1 - Math.cos(2 * Math.PI * o.baches * t)) * sm5(clamp(Math.min(t, 1 - t) * o.baches, 0, 1));
         push(add(add(p0, f, L * t), [0, 1, 0], h), { gap: k === 'G' ? 1 : 0, boost: o.turbo || 0, rampa: k === 'R' || k === 'L' ? 1 : 0, malla: k === 'G' || k === 'L' && L * t < 84 || k === 'R' && t > .7 ? 1 : 0 });
       }
       p = add(add(p0, f, L), [0, 1, 0], dy);
     } else if (k === 'C') {
       const o = c || {}, f = .24, ang = b * RAD, sg = Math.sign(ang), L = Math.abs(ang) * a / (1 - f), n = Math.round(L / STEP), h = L / n, m = 6, y0p = p[1];
+      // el peralte entra y sale poco a poco: más de lo que cabe en el largo de la curva lanzaría el coche al aire yendo a fondo
+      const fi0 = (o.peralte || 0) * RAD, Lt = clamp(Math.sqrt(8 * Math.sin(fi0) / PERALTE), .3 * L, .5 * L), fi = Math.min(fi0, Math.asin(Math.min(1, PERALTE * Lt * Lt / 8)));
       const kur = t => clamp(Math.min(t, 1 - t) / f, 0, 1) / a;
       let q = p, y = yaw;
       for (let i = 0; i < n; i++) {
         const t = i / n;
-        push([q[0], y0p + (o.dy || 0) * sm5(t), q[2]], { boost: o.turbo || 0, bank: sg * (o.peralte || 0) * RAD * sm5(clamp(Math.min(t, 1 - t) / .3, 0, 1)) });
+        push([q[0], y0p + (o.dy || 0) * sm5(t), q[2]], { boost: o.turbo || 0, bank: sg * fi * (.5 - .5 * Math.cos(Math.PI * clamp(Math.min(t, 1 - t) * L / Lt, 0, 1))) });
         for (let j = 0; j < m; j++) { const tt = (i + (j + .5) / m) / n, dk = sg * kur(tt) * h / m; y -= dk / 2; q = add(q, fwd(y), h / m); y -= dk / 2; }
       }
       yaw = y; p = [q[0], y0p + (o.dy || 0), q[2]];
@@ -115,6 +117,8 @@ export function buildTrack(layout = LAYOUT, y0 = 14) {
     const a = W(i - 1), b = W(i + 1), ds = a.len + q.len, d = sub(b.t, a.t);
     q.kr = dot(d, q.r) / ds; q.ku = dot(d, q.up) / ds; q.tw = dot(sub(b.r, a.r), q.up) / ds; q.dcv = (b.cv - a.cv) / ds;
   });
+  // dónde se despega yendo a fondo (110 m/s), desde la cresta hasta caer: ahí el volante no manda, así que la trazada va recta
+  for (let i = 1; i < N; i++) { const q = pts[i]; if (q.loop || q.vuela || q.gap || q.ku > -.0026 || Math.abs(q.kr) > .002) continue; const u = 110 / Math.hypot(1, q.t[1]); let y = q.p[1], vy = u * q.t[1]; for (let j = i; j < i + 160 && (abierta || j < N); j++) { const a = W(j), dt = a.len / u; if (a.loop) break; y += vy * dt; vy -= 25 * dt; a.vuela = 1; if (j > i + 6 && y <= W(j + 1).p[1]) { for (let k = 1; k < 6; k++) W(j + k).vuela = 1; break; } } }
   const im = layout.findIndex(l => l[2] && l[2].meta), tr = { pts, length: s, N, layout, bordes, abierta, y0, error: abierta ? 0 : Math.hypot(...sub(fin, [0, y0, 0])) };
   tr.s0 = abierta ? 26 : 6; tr.meta = abierta ? pts[bordes[im]].s : s;
   // controles: repartidos y nunca en un salto ni en el looping

@@ -1,6 +1,7 @@
 // pilotos con reflejos humanos: ven tarde, calculan mal y (en móvil/teclado) solo tienen izquierda o derecha
-import * as T from '../src/track.js'; import * as F from '../src/phys.js';
+import * as T from '../src/track.js'; import * as F from '../src/phys.js'; import { cruceta as fuerza } from '../src/fuerzas.js';
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const GANA = +(process.env.GANA || 2.4); // con cuánta energía corrige el rumbo
 const ANTICIPA = +(process.env.ANTI ?? .14); // el coche sigue girando un poco al soltar el volante: quien lo conoce, lo cuenta
 export const azar = s => () => ((s = (s * 48271) % 2147483647) / 2147483647);
 const gauss = r => { let x = 0; for (let i = 0; i < 6; i++) x += r(); return (x - 3) / .7; };
@@ -15,7 +16,7 @@ export function piloto(tr, plan, { lat = .2, ruido = 1, modo = 'boton', estilo =
     const s = o.s + o.v * lat, giro = (o.giro || 0) * (lat * .8 + ANTICIPA), k0 = curva(s), psi = o.psi + giro - k0 * o.v * (lat * .8 + ANTICIPA), d = o.d + Math.sin(o.psi) * o.v * lat, v = Math.max(3, o.v);
     let obj = err; const kF = curva(s + v * .55); if (Math.abs(kF) > 1 / 130 || Math.abs(k0) > 1 / 130) obj += Math.sign(kF || k0) * (Math.abs(k0) > 1 / 90 ? 4 : -3.5); // abre a la entrada, busca el interior
     obj = clamp(obj, -7.5, 7.5); const pq = clamp((obj - d) / (.75 * v), -.22, .22);
-    const al = v * v * curva(s + v * .10) + 3.4 * v * (pq - psi), cap = Math.max(12, o.amax || 45) * (o.dr > .5 ? 1.2 : 1), pide = clamp(al / cap, -1.4, 1.4) * (1 + gauss(r) * .02 * ruido);
+    const al = v * v * curva(s + v * .10) + GANA * v * (pq - psi), cap = Math.max(12, o.amax || 45) * (o.dr > .5 ? 1.2 : 1), pide = clamp(al / cap, -1.4, 1.4) * (1 + gauss(r) * .02 * ruido);
     let st;
     if (modo === 'boton') { const on = dir ? Math.abs(pide) > .16 && Math.sign(pide) === dir : Math.abs(pide) > .36; if (!on && t - desde > .06) dir = 0; if (on && !dir && t - desde > .05) { dir = Math.sign(pide); desde = t; } st = dir; } else st = clamp(pide, -1, 1);
     let brake = 0, gas = 1; const dig = modo === 'boton';
@@ -29,12 +30,13 @@ export function piloto(tr, plan, { lat = .2, ruido = 1, modo = 'boton', estilo =
 }
 const TR = T.buildTrack(), PL = F.planea(TR, () => 0, .92);
 export function nueva(semilla, op, tr = TR, plan = PL) {
-  const r = azar(semilla * 7919 + 13); for (let i = 0; i < 5; i++) r(); const pil = piloto(tr, plan, op, r), c = F.newCar(tr); let golpes = 0, ult = -9, roce = 0;
-  let atras = 0; // quien se queda encajado da marcha atrás un momento
+  const r = azar(semilla * 7919 + 13); for (let i = 0; i < 5; i++) r(); let pil = piloto(tr, plan, op, r), cayo = 0; const c = F.newCar(tr); let golpes = 0, ult = -9, roce = 0;
+  let atras = 0, ls = 0, lt = 0, h = 0, dir = 0; // quien se queda encajado da marcha atrás un momento, y si no sale vuelve al último control, como con △
   while (!c.done && c.t < 90) {
-    if (c.parado > .5 && !atras) atras = 1.3; if (atras > 0) { atras = Math.max(0, atras - F.DT); F.step(tr, c, { steer: Math.sign(c.d || 1) * (T.dot(c.f, c.q2.t) > 0 ? 1 : -1), gas: 0, brake: 1 }); continue; }
+    if (c.sTot > ls + 25) { ls = c.sTot; lt = c.t; } else if (c.t - lt > 5) { lt = c.t; atras = 0; F.respawn(tr, c); c.fell--; } if (c.parado > .5 && !atras) atras = 1.3; if (atras > 0) { atras = Math.max(0, atras - F.DT); F.step(tr, c, { steer: Math.sign(c.d || 1) * (T.dot(c.f, c.q2.t) > 0 ? 1 : -1), gas: 0, brake: 1 }); continue; }
+    if (c.fell !== cayo) { cayo = c.fell; pil = piloto(tr, plan, op, r); } // al volver a la pista mira de nuevo: lo que veía mientras caía ya no vale
     const q = c.q2, vt = T.dot(c.v, q.t), psi = c.vel > 2 ? Math.atan2(T.dot(c.v, q.r), vt) : 0;
-    F.step(tr, c, pil({ s: c.s, d: c.d, psi, v: c.vel, amax: c.amax, giro: c.giro, dr: c.dr }, c.t)); if (c.hit > 2.5 && c.t - ult > .4) { golpes++; ult = c.t; } if (c.raspa > .5) roce += F.DT;
+    const a = pil({ s: c.s, d: c.d, psi, v: c.vel, amax: c.amax * (op.modo === 'palanca' ? 1 : fuerza(c.vel, 0)), giro: c.giro, dr: c.dr }, c.t); if (a.digital) { const d = Math.sign(a.steer); h = d && d === dir ? h + F.DT : 0; dir = d; a.steer = d * fuerza(c.vel, h); } F.step(tr, c, a); if (c.hit > 2.5 && c.t - ult > .4) { golpes++; ult = c.t; } if (c.raspa > .5) roce += F.DT;
   }
   return { t: c.t, golpes, caidas: c.fell, roce, ok: c.done };
 }

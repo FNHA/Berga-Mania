@@ -5,7 +5,7 @@ import { HC } from './medidas.js';
 const V = () => new THREE.Vector3(), cl = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b - a) * k, sv = (dt, k) => 1 - Math.exp(-dt * k);
 const fw = V(), up = V(), der = V(), ojo = V(), base = V(), tmp = V(), n = V(), vd = V(), W = hueco(), Q = hueco(), pt = [0, 0, 0];
 export class Camara {
-  constructor() { this.c = new THREE.PerspectiveCamera(62, 1, .4, 5200); this.d = new THREE.Vector3(0, 0, 1); this.u = new THREE.Vector3(0, 1, 0); this.p = V(); this.m = V(); this.dist = 6.3; this.lat = 0; this.modo = 0; this.fov = 0; this.snap = true; this.sac = 0; this.t = 0; this.ac = 0; this.v0 = 0; }
+  constructor() { this.c = new THREE.PerspectiveCamera(62, 1, .4, 5200); this.d = new THREE.Vector3(0, 0, 1); this.u = new THREE.Vector3(0, 1, 0); this.p = V(); this.m = V(); this.dist = 6.3; this.lat = 0; this.modo = 0; this.fov = 0; this.snap = true; this.sac = 0; this.t = 0; this.ac = 0; this.v0 = 0; this.vu = 0; }
   aspecto(a) { this.c.aspect = a; this.c.updateProjectionMatrix(); }
   sacude(k) { this.sac = Math.max(this.sac, k); }
   abre(f, dt) { const c = this.c; if (this.snap || !dt) this.fov = f; else this.fov += (f - this.fov) * sv(dt, 5); if (Math.abs(c.fov - this.fov) > .02) { c.fov = this.fov; c.updateProjectionMatrix(); } }
@@ -13,17 +13,18 @@ export class Camara {
   lado(k, sube = 0) { const c = this.c, w = innerWidth, h = innerHeight, vert = c.aspect < 1; if (k) c.setViewOffset(w, h, vert ? 0 : -w * .2 * k, vert ? h * .2 * k : h * sube, w, h); else if (c.view?.enabled) c.clearViewOffset(); }
   /** Detrás del coche. P, R: postura ya interpolada; C: estado de la física. */
   carrera(dt, P, R, C, tr, turbo) {
-    const c = this.c, vert = c.aspect < 1, q = C.q2, sp = Math.min(1, C.vel / 91), aire = C.air ? 1 : 0; this.cae = 0; this.t += dt; n.set(q.n[0], q.n[1], q.n[2]); if (dt > 0) { this.ac += ((C.vel - this.v0) / dt - this.ac) * sv(dt, 8); this.v0 = C.vel; }
+    const c = this.c, vert = c.aspect < 1, q = C.q2, sp = Math.min(1, C.vel / 91), va = C.air && C.airT > .07 ? 1 : 0; this.vu = this.snap || !dt ? va : this.vu + (va - this.vu) * sv(dt, 9); const aire = this.vu; this.cae = 0; this.t += dt; n.set(q.n[0], q.n[1], q.n[2]); if (dt > 0) { this.ac += ((C.vel - this.v0) / dt - this.ac) * sv(dt, 8); this.v0 = C.vel; }
     fw.set(0, 0, 1).applyQuaternion(R); up.set(0, 1, 0).applyQuaternion(R); this.sac = Math.max(0, this.sac - dt * 2.6); const sa = this.sac * this.sac * .22 + sp * sp * .005 + turbo * .016;
     if (this.modo === 1) { // en el capó
       c.position.copy(P).addScaledVector(up, .52).addScaledVector(fw, .62); c.up.copy(up); tmp.copy(c.position).addScaledVector(fw, 10).addScaledVector(up, -.35); c.position.addScaledVector(up, Math.sin(this.t * 83) * sa * .35); c.lookAt(tmp); this.abre((vert ? 84 : 68) + 13 * Math.pow(sp, 1.6) + turbo * 6, dt); this.snap = false; this.d.copy(fw); this.u.copy(up); return;
     }
     // hacia dónde mira: entre el morro y la trayectoria; en derrape manda la trayectoria y se ve el coche cruzado
-    if (aire) { up.multiplyScalar(.45); up.y += .55; up.normalize(); } else up.copy(n); const w = C.vel < 6 ? 0 : aire ? .85 : .78 * C.dr; if (w) { vd.set(C.v[0], C.v[1], C.v[2]).normalize(); if (vd.dot(fw) > .2) fw.lerp(vd, w).normalize(); } der.crossVectors(fw, up).normalize();
-    if (this.snap) { this.d.copy(fw); this.u.copy(up); this.dist = 6.3; this.lat = this.ac = 0; this.v0 = C.vel; } else { this.d.lerp(fw, sv(dt, q.loop ? 16 : lerp(9, 13, sp))).normalize(); this.u.lerp(up, sv(dt, aire ? 2.2 : q.loop ? 14 : 7)).normalize(); }
-    this.dist += ((vert ? 9.6 : 6.1) + cl(this.ac * .022, -.55, .8) + turbo * .9 - this.dist) * sv(dt, 4); base.copy(P); if (!aire) base.addScaledVector(n, -(C.h - HC) * .8); this.lat += ((aire ? 0 : cl(C.giro * C.vel * .0004, -.025, .025)) - this.lat) * sv(dt, 4);
+    up.multiplyScalar(.45); up.y += .55; up.lerp(n, 1 - aire).normalize(); // en el suelo mira a lo largo del asfalto: si el coche cabecea o bota, se ve; la cámara no cabecea con él
+    { const e = fw.dot(n) * (1 - aire); if (Math.abs(e) < .9) fw.addScaledVector(n, -e).normalize(); } const w = C.vel < 6 ? 0 : lerp(.78 * C.dr, .85, aire); if (w) { vd.set(C.v[0], C.v[1], C.v[2]).normalize(); if (vd.dot(fw) > .2) fw.lerp(vd, w).normalize(); } der.crossVectors(fw, up).normalize();
+    if (this.snap) { this.d.copy(fw); this.u.copy(up); this.dist = 6.3; this.lat = this.ac = 0; this.v0 = C.vel; } else { this.d.lerp(fw, sv(dt, q.loop ? 16 : lerp(9, 13, sp))).normalize(); this.u.lerp(up, sv(dt, lerp(q.loop ? 14 : 7, 2.2, aire))).normalize(); }
+    this.dist += ((vert ? 9.6 : 6.1) + cl(this.ac * .022, -.55, .8) + turbo * .9 - this.dist) * sv(dt, 4); base.copy(P).addScaledVector(n, -(C.h - HC) * .8 * (1 - aire)); this.lat += ((1 - aire) * cl(C.giro * C.vel * .0004, -.025, .025) - this.lat) * sv(dt, 4);
     ojo.copy(base).addScaledVector(this.d, -this.dist).addScaledVector(this.u, vert ? 3.3 : 2.0); ojo.toArray(pt); const L = locate(tr, pt, C.i, W); // ni bajo el asfalto ni detrás del muro
-    if (!L.gap && Math.abs(L.d) < 15 && L.h > -6) { if (L.h < 1) { ojo.x += L.up[0] * (1 - L.h); ojo.y += L.up[1] * (1 - L.h); ojo.z += L.up[2] * (1 - L.h); } const f = Math.abs(L.d) - (HALF - .5); if (f > 0 && L.h < 4 && !aire) { const k = -f * Math.sign(L.d); ojo.x += L.r[0] * k; ojo.y += L.r[1] * k; ojo.z += L.r[2] * k; } }
+    if (!L.gap && Math.abs(L.d) < 15 && L.h > -6) { if (L.h < 1) { ojo.x += L.up[0] * (1 - L.h); ojo.y += L.up[1] * (1 - L.h); ojo.z += L.up[2] * (1 - L.h); } const f = Math.abs(L.d) - (HALF - .5); if (f > 0 && L.h < 4 && aire < .5) { const k = -f * Math.sign(L.d); ojo.x += L.r[0] * k; ojo.y += L.r[1] * k; ojo.z += L.r[2] * k; } }
     ojo.addScaledVector(der, Math.sin(this.t * 71) * sa).addScaledVector(this.u, Math.sin(this.t * 83 + 1) * sa); c.position.copy(ojo); c.up.copy(this.u).addScaledVector(der, this.lat); c.lookAt(tmp.copy(base).addScaledVector(this.d, 7).addScaledVector(this.u, vert ? .9 : .80)); this.abre((vert ? 70 : 54) + 15 * Math.pow(sp, 1.6) + turbo * 7, dt); this.snap = false;
   }
   /** El coche se ha salido: la cámara se queda en alto y lo mira caer. `piso(x, z)`: por debajo de ahí no baja. */

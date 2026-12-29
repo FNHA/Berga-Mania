@@ -1,7 +1,7 @@
 // Coche de Berga-Mania: dos mallas (carrocería y ruedas), un solo sombreador para todos sus materiales y lo que se mueve.
 // Refleja el cielo del mapa y el asfalto. En carrera usa la versión con menos triángulos; en el escaparate, la completa.
 import * as THREE from 'three';
-import { HC, RUEDA, Z0 } from './medidas.js';
+import { HC, RUEDA, Z0, REPOSO } from './medidas.js';
 import { U } from './pintura.js';
 const EJES = [[.975, 1.486, .30], [-.975, 1.486, .30], [.955, -1.314, .37], [-.955, -1.314, .37]];
 // color, [metal, aspereza, barniz, aspereza del barniz] de cada material, en el orden de herramientas/coche-lod.mjs
@@ -136,7 +136,7 @@ export function makeCar() {
     // e: {comp[4], delta, vel, brake, boost, dr}; dt en segundos
     mueve(e, dt, t) {
       let baja = 0; for (let i = 0; i < 4; i++) {
-        const x = (e.comp?.[i] ?? .06) - .06, v = Math.max(-.075, Math.min(.045, x)), [X, z, w] = EJES[i], s = Math.sign(X); baja += (x - v) / 4; g4[i] = (g4[i] + (i < 2 ? e.vel : e.brake > .3 && e.dr > .4 ? e.vel * .25 : e.vel * (1 + (e.dr || 0) * .5)) * dt / RUEDA) % 6.28318; giros.array[i] = g4[i] * s;
+        const x = (e.comp?.[i] ?? REPOSO) - REPOSO, v = Math.max(-.15, Math.min(.045, x)), [X, z, w] = EJES[i], s = Math.sign(X); baja += (x - v) / 4; g4[i] = (g4[i] + (i < 2 ? e.vel : e.brake > .3 && e.dr > .4 ? e.vel * .25 : e.vel * (1 + (e.dr || 0) * .5)) * dt / RUEDA) % 6.28318; giros.array[i] = g4[i] * s;
         R.setMatrixAt(i, M4.compose(PV.set(X, RUEDA + v, z), Q.setFromEuler(EU.set(0, (i < 2 ? -e.delta : 0) + (s < 0 ? Math.PI : 0), 0)), SV.set(w / g.w, 1, 1)));
       } giros.needsUpdate = R.instanceMatrix.needsUpdate = true; body.position.y = -HC + Math.max(-.02, Math.min(.12, baja));
       this.calor = Math.max(0, Math.min(1, this.calor + (e.brake * Math.min(1, e.vel / 40) * 1.6 - .55) * dt)); E[10].setRGB(1, .07, .005).multiplyScalar(this.calor * this.calor * 5);

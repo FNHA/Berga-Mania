@@ -2,12 +2,17 @@
 
 Antes se llamaba Carreritas.
 
-Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cortos (20 a 35 s), al azar y construidos a la vista, o 12 circuitos fijos. Cada piloto tiene un depósito por mapa: quien va primero descansa y corre el último hasta que adelanta a alguien.
+Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cortos (20 a 35 s): copas de cinco carreras, circuitos elegidos uno a uno o mapas al azar construidos a la vista. Cada piloto tiene un depósito por mapa: quien va primero descansa y corre el último hasta que adelanta a alguien.
 
 ## Reglas (`src/turnos.js`)
 - Reiniciar la vuelta (○, R o ↺) es al momento y sigue la misma persona; la gasolina gastada no vuelve. Al empezar cada uno corre una vez; después corre siempre el último de los que tienen gasolina, hasta que adelanta a alguien o se queda seco (en la pausa puede rendirse en ese mapa). Si el depósito se vacía a media vuelta, esa vuelta se termina y cuenta, pero es la última.
 - «Sin límite» en la gasolina sirve para entrenar: el último corre hasta que adelanta o se rinde.
 - El mapa acaba cuando nadie puede retar al primero. Puntos: 10, 6, 4, 3, 2 y 1. En el mapa siguiente se sale en el orden en que se acabó el anterior, el ganador primero. El reloj, la gasolina y las sombras empiezan a contar cuando el coche arranca, no al decir «¡YA!».
+
+## Copas, elegir circuitos y favoritos
+- `src/copas.js`: seis copas de cinco carreras con los 30 circuitos fijos (`src/circuitos.json`), de la más fácil a la más difícil. La gana quien suma más puntos; se guarda quién la ha ganado, cuántas veces y la mejor suma de tiempos de las cinco. Si en la pausa se salta una carrera, la copa deja de contar.
+- «Elegir»: se marcan los circuitos en el orden en que se quieren correr, entre favoritos, copas, mapas propios y mapas al azar ya corridos.
+- La estrella (▢ con el mando) guarda un circuito como favorito, también los que salen al azar; un mapa al azar con estrella ya no caduca.
 
 ## Mapas, récords y sombras
 - Al azar (`src/mapas.js`): se junta lo pedido en «Piezas» con curvas de enlace, se busca el orden que mejor se corre (`coste`: engancha pronto, guarda lo fuerte para el último tercio, no junta dos sustos, frena después de lo rápido) y se encadena sin cruces. El piloto automático tiene que acabarlo, también yendo despacio.
@@ -23,23 +28,29 @@ Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cort
 - El marcador compara con quien va justo delante (`presa` en `src/turnos.js`) y, en pequeño, con el primero. Los premios del final salen de lo que se cuenta en `cuentas` (`premios`).
 
 ## Salirse del mapa
-Un salto mal apuntado te saca de la pista. El coche cae de verdad: choca contra el suelo o se hunde en el agua (`terreno` en `src/phys.js`), y un segundo después vuelve a la pista con el reloj en marcha. Un control o la meta solo cuentan si se cruzan por dentro. La altura del suelo la da el paisaje (`tr.suelo`, `tr.agua`) y solo en el juego: el generador y los tiempos de la casa no la usan.
+Un salto mal apuntado te saca de la pista. El coche cae de verdad: choca contra el suelo o se hunde en el agua (`choca` en `src/phys.js`), y un segundo después vuelve a la pista con el reloj en marcha. Un control o la meta solo cuentan si se cruzan por dentro. La altura del suelo la da el paisaje (`tr.suelo`, `tr.agua`) y solo en el juego: el generador y los tiempos de la casa no la usan.
 
 ## Sin conexión
 `src/sw.js` guarda el juego entero la primera vez que se abre la página y `src/sinred.js` avisa cuando está listo. La página se pide siempre a la red y, si no contesta, sale la copia; cada versión nueva renueva la copia. Se puede instalar como aplicación (`src/manifest.webmanifest`).
 
 ## Código
 - Pista y mapas: `src/track.js` (piezas), `src/mapas.js` (generador, trazada, tiempo de la casa y medallas), `src/taller.js` y `src/obrero.js` (los calcula en segundo plano), `src/circuitos.json` (los fijos).
-- Conducción: `src/fuerzas.js` (motor, marchas, dirección, agarre, derrape y freno; números en `E`) y `src/phys.js` (suspensión, vuelo, muros y piloto automático; números en `P`).
+- Conducción: `src/fuerzas.js` (motor, marchas, dirección, agarre, derrape y freno; números en `E`) y `src/phys.js` (amortiguadores, botes, vuelo, golpes y piloto automático; números en `P`).
 - Dibujo: `src/mundo.js` (cambio de mapa y efectos de pantalla), `src/pintura.js` (sombreador del mundo, cielo y sombra del coche), `src/temas.js` (luz y colores de cada paisaje), `src/pista3d.js`, `src/decorado.js`, `src/car.js`, `src/coche-ligero.js` (sombra y coches lejanos), `src/rivales.js`, `src/repeticion.js`, `src/fx.js` (humo, chispas, tierra y agua), `src/camara.js`.
 - `src/entrada.js` mandos, teclado y táctil. `src/ritmo.js` fluidez. `src/audio.js` sonido. `src/game.js` menús, turnos y bucle.
 - `node build.mjs` genera `dist/`. Con `?diag` en la dirección se ven los cuadros por segundo, el tiempo de la tarjeta gráfica y la calidad en uso.
 
 ## Barreras y saltos
-Hay barreras a los lados, hasta la altura que se ve. En los saltos no hay red: si apuntas mal, pasas por encima, te sales y vuelves al último sitio seguro. El giro se ajusta en la pausa: Normal (la palanca y el coche originales), Alta o Máxima (la de serie: la palanca llega antes a tope y el coche cierra un 15 % más a velocidades bajas y medias).
+Hay barreras a los lados, hasta la altura que se ve. En los saltos no hay red: si apuntas mal, pasas por encima, te sales y vuelves al último sitio seguro. 
+
+## Volante: todo se puede correr a fondo
+El coche de referencia gira 48° por segundo a 400 km/h, y así las curvas de estos mapas no se pueden tomar sin frenar. Por eso, con el freno suelto, este gira hasta 145° por segundo también a tope de velocidad y agarra algo más (`E.fondo` en `src/fuerzas.js`): lo difícil es dosificar el volante. En llano se queda en unos 390 km/h (`E.viento`).
+- Palanca (`curva`): cerca del centro responde como siempre y el giro de más está al final del recorrido. Cruceta y teclas (`cruceta`): un toque gira como el coche de referencia y, si se mantiene, llega a tope en tres décimas.
+- El ajuste Normal, Alta o Máxima cambia cuánto hay que mover la palanca para llegar a tope y lo deprisa que cierra la cruceta. El coche puede lo mismo con los tres.
+- `node tests/gasafondo.mjs` corre los 30 circuitos sin soltar el gas ni frenar: con la trazada buena, con pilotos que tienen reflejos y pulso de persona (`lab/manos.mjs`) y solo con la cruceta (`lab/cruceta.mjs`, `lab/reactivo.mjs`).
 
 ## Sin ayudas
-El coche no recibe nada que el jugador no haya mandado: ni guía al centro, ni imán, ni menos peso en el looping o el tirabuzón, ni enderezado al quedarse contra un muro (se sale marcha atrás, o con △ al último control). Lo que hace que looping y tirabuzón se pasen con el volante recto es su forma (`rosca` en `src/track.js`): la marcha gira alrededor de un eje tumbado, así la pista solo se curva hacia arriba, y en el tirabuzón el asfalto se ahueca como un tubo. Hace falta velocidad: unos 180 km/h en el looping y 150 en el tirabuzón. `node tests/fisica.mjs` lo comprueba y `node lab/loopings.mjs` lo mide.
+El coche no recibe nada que el jugador no haya mandado: ni guía al centro, ni imán, ni menos peso en el looping o el tirabuzón, ni enderezado al quedarse contra un muro (se sale marcha atrás, o con △ al último control). En el looping y el tirabuzón el asfalto se retuerce y cada eje lo pisa torcido; esos golpes no giran el volante por su cuenta (`rosca` en `src/phys.js`), y nada empuja al coche hacia el centro. Lo que hace que looping y tirabuzón se pasen con el volante recto es su forma (`rosca` en `src/track.js`): la marcha gira alrededor de un eje tumbado, así la pista solo se curva hacia arriba, y en el tirabuzón el asfalto se ahueca como un tubo. Hace falta velocidad: unos 180 km/h en el looping y 150 en el tirabuzón. `node tests/fisica.mjs` lo comprueba y `node lab/loopings.mjs` lo mide.
 
 ## Cómo va fluido
 - La física va a 240 pasos por segundo y el dibujo se interpola; el tiempo de cada cuadro se ajusta al refresco de la pantalla.
@@ -48,10 +59,10 @@ El coche no recibe nada que el jugador no haya mandado: ni guía al centro, ni i
 - En «Auto» mide lo que tarda la tarjeta gráfica y ajusta la nitidez poco a poco; solo si no basta baja la calidad.
 
 ## Pruebas (`tests/`)
-- Sin navegador: `piezas` (cada pieza con todos sus ajustes y mapas pedidos), `real` (el coche frente a una carrera real con los mismos mandos), `freno`, `rumbo`, `fisica`, `caidas`, `pista`, `turnos`, `entrada` (mandos de PS4 y Xbox en Chrome, Firefox y Linux).
-- Con navegador: `partida` (una partida entera con mando), `editor` (sombras, récords, siguiente circuito, piezas, editor y enlaces), `ultimo` (cola de turnos con tres pilotos), `extras` (pilotos, salirse del mapa, marcador, repetición, premios, revancha y partida guardada), `sinred` (jugar con la red cortada), `version`, `sonido`, `marco`, `directo`. `PW` es la ruta de Playwright y `CHROME` la del navegador.
+- Sin navegador: `piezas` (cada pieza con todos sus ajustes y mapas pedidos), `real` (el coche frente a una carrera real con los mismos mandos), `vuelo` (saltos, caídas y botes frente a un salto real y a la referencia), `gasafondo` (los 30 circuitos sin levantar), `freno`, `rumbo`, `fisica`, `caidas`, `pista`, `turnos`, `entrada` (mandos de PS4 y Xbox en Chrome, Firefox y Linux).
+- Con navegador: `partida` (una partida entera con mando), `copas` (copas, elegir circuitos, favoritos y volante), `editor` (sombras, récords, siguiente circuito, piezas, editor y enlaces), `ultimo` (cola de turnos con tres pilotos), `extras` (pilotos, salirse del mapa, marcador, repetición, premios, revancha y partida guardada), `sinred` (jugar con la red cortada), `version`, `sonido`, `marco`, `directo`. `PW` es la ruta de Playwright y `CHROME` la del navegador.
 - `partida` con `MANDO_REAL=1` usa un mando de PS4 virtual conectado al sistema (`mando-virtual.py`); se ejecuta en GitHub Actions, en Windows y en Linux, antes de publicar (flujo `previa`, rama `nueva`).
-- `lab/`: bancos de pruebas (`genera` y `novatos` para el generador, `mundo` y `juego` para fotos, y los de conducción). `herramientas/circuitos.mjs` elige los circuitos fijos.
+- `lab/`: bancos de pruebas (`genera` y `novatos` para el generador, `mundo` y `juego` para fotos, `original` es la referencia para saltos y botes, `vuelos` lista los saltos de los circuitos, y los demás son de conducción). `herramientas/circuitos.mjs` elige los circuitos fijos.
 - Si cambia la conducción hay que subir `P.ver`: los récords viejos dejan de valer.
 - Coche: `herramientas/coche-base.mjs`, `coche-monta.mjs` y `coche-lod.mjs` generan `src/coche-datos.js`; `silueta.mjs`, `src/silueta.js`. Sonido: `herramientas/sonido/`.
 
@@ -66,8 +77,9 @@ El coche se comporta como el de estadio de Trackmania Nations Forever. El códig
 - Fórmulas de fuerzas: notas de [cheatoskar/trackmania-internals](https://github.com/cheatoskar/trackmania-internals) (CC BY 4.0) y [adonis-singh/TMNF-C](https://github.com/adonis-singh/TMNF-C) (MIT).
 - Números del coche (empuje por velocidad, tope de agarre, par de giro, freno, marchas, inercias): tabla publicada en [juanpagp/tmnf-physics](https://github.com/juanpagp/tmnf-physics) (MIT).
 - Comprobación: la carrera de pruebas grabada que publica [ToothyDev/TrackManiaMaker](https://github.com/ToothyDev/TrackManiaMaker). Con los mismos mandos, este coche se separa como mucho 1,3 km/h y 0,03 rad/s en los tramos comparados (`node tests/real.mjs`).
-- El derrape con freno sale solo de esos números: hace falta llevar más de medio segundo girando e ir a más de unos 210 km/h (`node lab/umbral.mjs`).
+- Saltos, vuelo, aterrizajes, botes y golpes: mismas fuentes. `lab/original.mjs` es una referencia escrita con esas reglas, a 100 pasos por segundo como el original. En la vuelta grabada hay un salto de 220 m: en el aire este coche se separa como mucho 0,2 m y 1 km/h, y la caída a 36 m/s se repite con 0,02 m de alto y 1,6° de morro de diferencia (`node tests/vuelo.mjs`). Un bote así depende de décimas de milímetro: con las mismas medidas el morro sube entre 15° y 19°; en la grabada, 14,6°.
+- El derrape con freno sale solo de esos números. Como aquí se entra girando más, el freno cruza el coche desde unos 140 km/h (`node lab/umbral.mjs`); en el original, desde unos 210.
 
-Qué se comporta igual: motor a escalones, pausa al cambiar de marcha, volante, inercia del giro, freno que bloquea las ruedas, derrape, pérdida de tracción al ir cruzado, retención al soltar el gas (también en el aire), turbo, gravedad y freno en el aire.
+Qué se comporta igual: motor a escalones, pausa al cambiar de marcha, inercia del giro, freno que bloquea las ruedas, derrape, pérdida de tracción al ir cruzado, retención al soltar el gas (también en el aire), turbo y muros que absorben el golpe, rozan y frenan medio segundo. A lo alto: menos peso en el aire que en el suelo, roce del aire, amortiguadores (20 cm de recorrido), forma y tamaño de las ruedas y de la carrocería, golpes que no rebotan sino que pierden parte de la velocidad en cada contacto, y el vuelo: el coche conserva el giro con el que despegó, el volante hacia el lado que gira lo mantiene y hacia el otro lo corta, y el freno sujeta el morro.
 
-Qué es propio: los mapas y su generador, la suspensión, la forma del looping y del tirabuzón, cómo se recoloca el coche al caerse, y los muros, que siguen las mismas reglas (absorben el golpe, rozan y frenan medio segundo) sobre una forma de coche más sencilla. No están el trompo parado con gas y freno a la vez ni otras superficies (hierba, tierra, hielo).
+Qué es propio: el giro y el agarre de más con el freno suelto (arriba), el tope de velocidad en llano, los mapas y su generador, unos baches más bajos, la forma del looping y del tirabuzón, y cómo vuelve el coche al caerse. No están el trompo parado con gas y freno a la vez ni otras superficies (hierba, tierra, hielo).

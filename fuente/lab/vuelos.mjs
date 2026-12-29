@@ -1,11 +1,17 @@
-// dónde despega el coche, cuánto vuela y cómo cae; y dónde desliza, con el piloto automático
-import * as T from '../src/track.js'; import * as F from '../src/phys.js';
-const tr = T.buildTrack(), k = +(process.argv[2] || .95), plan = F.planea(tr, () => 0, k), c = F.newCar(tr); tr.layout.forEach((l, i) => process.stdout.write(l[0] + l.slice(1).map(x => typeof x === 'object' ? '' : Math.round(x * 10) / 10).join('/') + '@' + (tr.pts[tr.bordes[i]].s | 0) + ' ')); console.log();
-let a = null, D = null; const gr = x => (x * 57.3).toFixed(1);
-while (!c.done && c.t < 70) {
-  F.step(tr, c, F.autopilot(tr, c, plan)); const pit = Math.asin(T.dot(c.f, c.q2.n)), rol = Math.asin(T.dot(c.l, c.q2.n));
-  if (c.air && !a) a = { t: c.t, s: c.s, v: c.vel, p: pit, w: T.dot(c.w, c.l), h: 0 }; if (a) a.h = Math.max(a.h, c.h);
-  if (!c.air && a) { if (c.t - a.t > .03) console.log(`vuela de s${a.s | 0} a s${c.s | 0} (${(c.t - a.t).toFixed(2)} s) a ${(a.v * 3.6) | 0} km/h · morro al salir ${gr(a.p)}° (giro ${gr(a.w)}°/s) y al caer ${gr(pit)}°, inclinado ${gr(rol)}° · alto ${a.h.toFixed(2)} · golpe ${c.landed.toFixed(1)} ${c.q2.gap ? 'HUECO' : ''}`); a = null; }
-  if (c.drOn && !D) D = { t: c.t, s: c.s }; if (!c.drOn && D) { if (c.t - D.t > .08) console.log(`  desliza de s${D.s | 0} a s${c.s | 0} (${(c.t - D.t).toFixed(2)} s)`); D = null; }
+// Dónde despega el coche yendo a fondo, cuánto vuela, cómo cae y cuánto bota después.   node lab/vuelos.mjs [circuito]
+import * as T from '../src/track.js'; import * as F from '../src/phys.js'; import { trazada } from '../src/mapas.js'; import { CIR } from './afondo.mjs';
+const gr = 57.2958, solo = process.argv[2], R = [];
+export function vuelos(tr, plan, min = .22) {
+  const c = F.newCar(tr), L = []; let a = null, b = null;
+  while (!c.done && c.t < 60 && c.fell < 3) {
+    const v0 = c.v.slice(), aire = c.airT; F.step(tr, c, { steer: F.autopilot(tr, c, plan).steer, gas: 1, brake: 0 }); const n = c.q2.n, cab = Math.asin(T.dot(c.f, n)) * gr;
+    if (c.air && !a) a = { s: c.s, v: c.vel, h: 0 }; if (a && c.air) a.h = Math.max(a.h, c.h);
+    if (!c.air && a) { if (aire > min) { if (b) L.push(b); b = { ...a, t: aire, k: tr.layout[tr.pts[c.i].pz][0], s1: c.s, golpe: -T.dot(v0, n), ang: Math.asin(-T.dot(v0, n) / Math.hypot(...v0)) * gr, cab, cab1: 0, h1: 0, asienta: 0, bien: 0, dur: 0, v1: c.vel }; } a = null; }
+    if (b) { b.dur += F.DT; b.cab1 = Math.max(b.cab1, cab); b.h1 = Math.max(b.h1, c.h - F.P.hc); b.bien = c.suelo === 4 ? b.bien + F.DT : 0; if (b.bien > .15 || b.dur > 2.5) { b.asienta = b.dur - .15; L.push(b); b = null; } }
+  }
+  return L;
 }
-console.log('tiempo', c.t.toFixed(2), 'caídas', c.fell);
+if (process.argv[1].endsWith('vuelos.mjs')) {
+  for (const c of CIR) { if (solo && +solo !== c.i) continue; const tr = T.buildTrack(c.layout, c.y0), L = vuelos(tr, F.planea(tr, trazada(tr, 3.4), 9)); for (const b of L) { R.push(b); if (solo || b.asienta > .8 || b.cab1 > 18) console.log(String(c.i).padStart(2), c.nombre.padEnd(22), `s${b.s | 0}→${b.s1 | 0} ${b.k} ${(b.v * 3.6) | 0} km/h · ${b.t.toFixed(2)} s, ${b.h.toFixed(1)} m de alto · cae a ${b.ang.toFixed(1)}° (${b.golpe.toFixed(1)} m/s) con el morro ${b.cab.toFixed(1)}° · luego sube el morro a ${b.cab1.toFixed(1)}°, bota ${b.h1.toFixed(2)} m y se asienta en ${b.asienta.toFixed(2)} s`); } }
+  const q = (k, p) => { const L = R.map(b => b[k]).sort((a, b) => a - b); return L[Math.min(L.length - 1, Math.floor(L.length * p))].toFixed(2); }; console.log(R.length, 'vuelos de más de 0,22 s'); for (const [k, n] of [['t', 'en el aire (s)'], ['ang', 'ángulo de caída (°)'], ['golpe', 'golpe (m/s)'], ['cab', 'morro al caer (°)'], ['cab1', 'morro después (°)'], ['h1', 'bote (m)'], ['asienta', 'se asienta (s)']]) console.log(n.padEnd(22), 'mediana', q(k, .5), '· 90 %', q(k, .9), '· máximo', q(k, 1));
+}
