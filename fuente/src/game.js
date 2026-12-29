@@ -35,7 +35,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const fmt = t => t == null ? '--.---' : t.toFixed(3), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), dif = d => (Math.abs(d) < .0005 ? '±' : d < 0 ? '−' : '+') + Math.abs(d).toFixed(3);
 const cfg = Object.assign({ names: ['Jugador 1', 'Jugador 2'], fuel: 120, maps: 3, modo: 'azar', tema: 'todos', circ: 0, quality: 'auto', music: true, sombra: 'todos', sv: 0, giro: 'maxima', pil: {}, vm: 2, ve: 2, borde: 0, fps: 0, pide: {}, resto: 'sorpresa', ritmo: 'sorpresa', mapita: 0, copa: 0, fav: [], sel: [] }, load('ca.cfg', {}));
 // el volante: [nombre, recorrido de la palanca con el que ya va a tope, lo deprisa que cierra la cruceta al mantenerla]. El coche da lo mismo con todos
-const GIRO = { normal: ['Normal', .8, 4], alta: ['Alta', .6, 6], maxima: ['Máxima', .45, 9] }; let subeCruz = 9, cruz = 0, cruzD = 0;
+const GIRO = { normal: ['Normal', .87, 3.7], alta: ['Alta', .6, 6], maxima: ['Máxima', .45, 9] }; let subeCruz = 9, cruz = 0, cruzD = 0;
 /** Lo que se pide al volante. Con la palanca, `curva`. Con cruceta o teclas, un toque gira como el coche de referencia y, si se mantiene, va cerrando más. */
 function volante(dt) { const v = C ? C.vel : 0, d = ent.digital ? Math.sign(ent.steer) : 0; cruz = d && d === cruzD ? cruz + dt : 0; cruzD = d; return d ? d * cruceta(v, cruz, subeCruz) : curva(ent.steer, v); }
 if (!(cfg.sv >= 2)) cfg.sombra = 'todos'; // quien ya había jugado también estrena las sombras de todos
@@ -58,7 +58,7 @@ const gpuNombre = (() => { try { const e = M.gl.getExtension('WEBGL_debug_render
 const nivelDe = () => /swiftshader|llvmpipe|basic render/i.test(gpuNombre) ? 0 : tactil ? (/Adreno.* [3-5]\d\d|Mali-[T4]|Mali-G[35]|PowerVR/i.test(gpuNombre) ? 1 : 2) : /RTX|GTX|Radeon RX|Radeon Pro|Apple M|Intel.*Arc/i.test(gpuNombre) ? 3 : /Intel.*(U?HD) Graphics/i.test(gpuNombre) ? 1 : 2;
 function ponCalidad() { const n = cfg.quality === 'auto' ? load('ca.cal', nivelDe()) : NIVEL[cfg.quality] ?? 2; M.escala = 1; ritmo.techo = 1; M.calidad(n); ajusta(); }
 function ajusta() { M.tam(); cam.aspecto(innerWidth / innerHeight); }
-addEventListener('resize', () => { ajusta(); pintaCuadro(0, 1); });
+addEventListener('resize', () => { ajusta(); pintaGuia(); pintaCuadro(0, 1); });
 
 // ---------- estado ----------
 let state = 'carga', P = null, mapa = null, tr = null, C = null, plan = null, caja = null, countT = 0, rec = [], recT = 0, cpN = 0, cps = [], ultCp = null, paused = false, flujo = 0, obra = null, fin = null, salidas = 0, record = null, clock = 0, velo = 1, veloA = 0, golpeLuz = 0;
@@ -96,11 +96,12 @@ function panel(html, clase = '', vuelve = null) {
 }
 /** La tira de abajo con lo que hace cada botón del mando en la pantalla que se ve. */
 function pintaGuia(L) {
-  if (L) guias = L; const g = $('#guia'), ver = ent.visto && !tactil && abierto() && state !== 'editor' && !probando; g.style.display = ver ? 'flex' : 'none'; if (!ver) return;
+  if (L) guias = L; const g = $('#guia'), ver = ent.visto && !tactil && abierto() && state !== 'editor' && !probando; g.style.display = ver ? 'flex' : 'none'; const R = document.documentElement; R.classList.toggle('guia', ver); if (!ver) return;
   const e = navs()[foco], q = [['ok', e?.dataset.f ? 'Cambiar' : 'Elegir'], ...(navs().some(x => x.dataset.f) ? [['dd', 'Cambiar']] : []), ...(atras ? [['no', paused ? 'Seguir' : 'Volver']] : []), ...(guias || [])], h = guia(q[0][1] === 'Cambiar' ? q.slice(1) : q, esXbox()); if (g.k !== h) g.innerHTML = g.k = h;
+  R.style.setProperty('--gh', Math.ceil(innerHeight - g.getBoundingClientRect().top + 10) + 'px'); // lo que ocupa la tira: nada puede quedar debajo
 }
 const abierto = () => $('#over').style.display === 'flex', tactilVisible = () => { $('#touch').style.display = tactil && !abierto() && /run|count|result/.test(state) ? 'block' : 'none'; };
-function marca() { const l = navs(); if (!l.length) return; foco = (foco + l.length) % l.length; l.forEach((e, i) => e.classList.toggle('foc', conFoco && i === foco)); if (conFoco) l[foco].scrollIntoView({ block: 'nearest' }); pintaGuia(); }
+function marca() { const l = navs(); if (!l.length) return; foco = (foco + l.length) % l.length; l.forEach((e, i) => e.classList.toggle('foc', conFoco && i === foco)); pintaGuia(); if (conFoco) l[foco].scrollIntoView({ block: 'nearest' }); }
 const bot = (a, t, big) => `<button class="nav${big ? ' big' : ''}" data-a="${a}"><span>${t}</span></button>`, tecla = (ps, tec) => ent.visto ? ps + ' ' : tactil ? '' : '';
 const hud = on => { $('#hud').style.display = on ? 'block' : 'none'; tactilVisible(); };
 const CAL = [['auto', 'Auto'], ['ultra', 'Ultra'], ['alta', 'Altos'], ['media', 'Medios'], ['baja', 'Ligeros']], SINFIN = 9999, GAS = [60, 90, 120, 180, 300, SINFIN], SITIOS = ['todos', ...TEMAS];
@@ -440,6 +441,8 @@ function mueveFoco(dir) {
   l.forEach((e, i) => { if (i === foco) return; const r = e.getBoundingClientRect(), d = (c(r) - c(A)) * mas, [b0, b1] = t(r), hueco = Math.max(0, b0 - a1, a0 - b1), lado = Math.abs(b0 + b1 - a0 - a1) / 2; if (!v && hueco > 0) return; if (d > (v ? A.height : Math.min(A.width, r.width)) * .4) { const p = d + hueco * 4 + lado * .3; if (p < m) { m = p; k = i; } } else if (v) { const p = d * 9 + lado; if (p < mz) { mz = p; z = i; } } });
   if (k < 0) k = v ? z : -1; if (k < 0) return false; foco = k; return true;
 }
+/** En un panel largo, arriba y abajo desplazan antes de saltar a un botón lejano: así se llega a ver lo que no se puede elegir. */
+function rueda(s) { const c = $('#over .card'), e = navs()[foco]; if (!c || !e || !/arriba|abajo/.test(s)) return false; const d = s === 'abajo' ? 1 : -1, q = d > 0 ? c.scrollHeight - c.clientHeight - c.scrollTop : c.scrollTop; if (q < 2) return false; const y = x => { const r = x.getBoundingClientRect(); return (r.top + r.bottom) / 2; }, k = c.getBoundingClientRect(), p = c.clientHeight * .6; if (navs().some(x => x !== e && (y(x) - y(e)) * d > 4 && (d > 0 ? y(x) < k.bottom + p : y(x) > k.top - p))) return false; c.scrollTop += d * Math.min(q, p); return true; }
 /** Todo lo que se pulsa, venga del mando, del teclado o de la pantalla. */
 const ALIAS = { triangulo: 'control', cuadrado: 'control', l1: 'camara', r1: 'camara' }, TALLER = { l1: () => edita(() => ed.elige(-1)), r1: () => edita(() => ed.elige(1)), triangulo: () => action('emas'), cuadrado: () => action('emenos'), reinicia: () => action('emenos'), deshace: () => action('edes') }; TALLER.antes = TALLER.l1; TALLER.despues = TALLER.r1; TALLER.anade = TALLER.triangulo;
 function suceso(s) {
@@ -449,7 +452,7 @@ function suceso(s) {
   if (s === 'sinmando') { if (state === 'menu') menu(); return; } if (s === 'conectado') { pop('🎮 Mando conectado', '#8cff2e'); conFoco = true; marca(); return; } if (s === 'desconectado') { pop('🎮 Mando desconectado', '#ffc21a'); return pausa(); } if (s === 'mudo') return action('mute'); if (s === 'pantalla') return aPantalla();
   if (abierto()) {
     if (probando) { if (s === 'escape' || s === 'enter') action('ayuda:mando'); return; } const l = navs(), e = l[foco];
-    if (/^(arriba|abajo|izq|der)$/.test(s)) { conFoco = true; if (/izq|der/.test(s) && e?.dataset.f) cambia(e.dataset.f, s === 'der' ? 1 : -1); else if (mueveFoco(s)) A.pasa(); return marca(); }
+    if (/^(arriba|abajo|izq|der)$/.test(s)) { conFoco = true; if (rueda(s)) { A.pasa(); return; } if (/izq|der/.test(s) && e?.dataset.f) cambia(e.dataset.f, s === 'der' ? 1 : -1); else if (mueveFoco(s)) A.pasa(); return marca(); }
     if (/^(ok|enter|espacio)$/.test(s)) { const b = conFoco || s === 'ok' ? e : l.find(x => x.classList.contains('big')); if (!b) return; if (b.dataset.f) return cambia(b.dataset.f, 1), marca(); return action(b.dataset.a); }
     if (/^(o|escape|borra)$/.test(s)) { if (atras) action(atras); return; } if (s === 'pausa') { if (paused) despausa(); else l.find(x => x.classList.contains('big'))?.click(); } return;
   }
