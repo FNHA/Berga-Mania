@@ -51,6 +51,9 @@ Hay barreras a los lados, hasta la altura que se ve. En los saltos no hay red: s
 ## Ritmos: a fondo, mixto y de frenar
 Los circuitos y los mapas al azar tienen tres ritmos (`ritmo` en `src/mapas.js`): 🟢 a fondo, donde ninguna curva pide frenar; 🟡 mixto, con una o dos frenadas; y 🔴 de frenar, con cuatro o más (ángulo recto, horquilla cerrada y chicane lenta) y la pista algo más estrecha. En los dos últimos, ir contra el muro cuesta velocidad, y el generador descarta los trazados en los que ir a fondo rebotando saldría a cuenta. `herramientas/variedad.mjs` busca candidatos y mide cuánto le cuestan a una persona; `herramientas/reparte.mjs` los coloca en las copas.
 
+## Ideas de los jugadores
+Al salir del podio final se pregunta si alguien tiene una idea (se puede saltar). Se elige una respuesta rápida o se escribe con el teclado o con el mando. Se guardan en el navegador, con las de los demás juegos (`src/ideas.js`, el mismo archivo en todos), y se leen en Opciones o en la página de inicio.
+
 ## Ingolstadt
 Circuito urbano de 2,3 km y 12 m de ancho por calles de Ingolstadt, el último de la Copa Berga. El dibujo de las calles y la planta de 559 casas salen de OpenStreetMap; 19 edificios del centro, del modelo LoD3 de la TUM; las alturas y colores del resto son inventados. El tramo largo de la orilla del Danubio está acortado unos 350 m. Los datos van en `src/ciudad-datos.js`, que solo se descarga al entrar en él, y los dibuja `src/ciudad.js`. Los guiones que los preparan están en `herramientas/ingolstadt/`.
 
