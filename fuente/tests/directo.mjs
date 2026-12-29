@@ -22,4 +22,8 @@ if (!movil) await p.keyboard.down('ArrowUp'); const a = await est(); await esper
 if (movil) await p.tap('#tx'); else await p.keyboard.press('KeyR'); ok(await espera(() => __ca.reinicios === 1 && __ca.P.m.cur === 0 && __ca.car.t < 1, 20), 'reiniciar vuelta: sigue el mismo jugador'); await espera(() => __ca.state === 'run', 60); if (!movil) await p.keyboard.up('ArrowUp');
 const v = await p.evaluate(() => { __ca.stop(); __ca.auto(true); let n = 0; for (; n < 90 && /count|run/.test(__ca.state); n++) __ca.run(1); return { e: __ca.state, best: __ca.P.m.j[0].best }; });
 ok(v.best > 15 && v.best < 60, `vuelta completa del piloto automático: ${v.best && v.best.toFixed(3)} s (pantalla: ${v.e})`); await foto('5-resultado');
-ok(!errs.length, 'sin errores en la página' + (errs.length ? ': ' + errs.slice(0, 5).join(' | ') : '')); console.log(mal ? `FALLOS ${mal}` : 'TODO BIEN'); await b.close(); srv?.close(); process.exit(mal ? 1 : 0);
+ok(!errs.length, 'sin errores en la página' + (errs.length ? ': ' + errs.slice(0, 5).join(' | ') : '')); 
+if (nav === 'chromium' && process.env.URL) { // en la web de verdad, la copia sin conexión: se guarda sola y se abre con la red cortada
+  const menu = () => espera(() => window.__ca && __ca.state === 'menu' && !!__ca.tr, 150); await p.reload(); await menu(); ok(await espera(() => /listo para jugar sin conexión/.test(document.querySelector('#over').innerText), 120), 'copia para jugar sin conexión guardada');
+  await p.context().setOffline(true); await p.reload().catch(e => console.log('  ' + e.message.split('\n')[0])); ok(await menu(), 'con la red cortada, el juego se abre desde la copia'); await p.context().setOffline(false); }
+console.log(mal ? `FALLOS ${mal}` : 'TODO BIEN'); await b.close(); srv?.close(); process.exit(mal ? 1 : 0);
