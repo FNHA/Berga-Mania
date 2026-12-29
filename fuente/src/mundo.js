@@ -66,11 +66,13 @@ export class Mundo {
       this.cielo.pon(T); U.uCieloK.value = T.faros ? 1.8 : 1; U.uPiso.value.set(T.asfalto).multiplyScalar(T.faros ? .55 : 1.35); }
     this.encaja(tr); this.sombra(); return true;
   }
-  quita() { const m = this.mapa; if (!m) return; this.es.remove(m.pista.grupo, m.deco.grupo, m.terr.malla); m.pista.suelta(); m.deco.suelta(); m.terr.malla.geometry.dispose(); m.terr.malla.material.dispose(); this.mapa = null; }
+  quita() { const m = this.mapa; if (!m) return; this.es.remove(m.pista.grupo, m.deco.grupo, m.terr.malla); m.pista.suelta(); m.deco.suelta(); m.terr.malla.geometry.dispose(); m.terr.malla.material.dispose(); m.terr.suelta?.(); this.mapa = null; }
   // la cámara del sol se ajusta a la pista para que la sombra tenga el máximo detalle
   encaja(tr) {
-    const s = U.uSol.value, r = new V3().crossVectors(new V3(0, 1, 0), s).normalize(), u = new V3().crossVectors(s, r), a = [1e9, -1e9, 1e9, -1e9, 1e9, -1e9], p = new V3(); for (let i = 0; i < tr.N; i += 6) { p.set(...tr.pts[i].p); [p.dot(r), p.dot(u), p.dot(s)].forEach((x, k) => { a[k * 2] = Math.min(a[k * 2], x); a[k * 2 + 1] = Math.max(a[k * 2 + 1], x); }); }
-    const m = 34, c = r.clone().multiplyScalar((a[0] + a[1]) / 2).addScaledVector(u, (a[2] + a[3]) / 2).addScaledVector(s, a[5]), k = this.sol.shadow.camera, w = (a[1] - a[0]) / 2 + m, h = (a[3] - a[2]) / 2 + m; k.left = -w; k.right = w; k.top = h; k.bottom = -h; k.near = 1; k.far = 260 + a[5] - a[4] + 160; this.sol.position.copy(c).addScaledVector(s, 260); this.sol.target.position.copy(c); k.updateProjectionMatrix(); this.sol.updateMatrixWorld(); this.sol.target.updateMatrixWorld();
+    const s = U.uSol.value, r0 = new V3().crossVectors(new V3(0, 1, 0), s).normalize(), u0 = new V3().crossVectors(s, r0), a = r0.clone(), b = u0.clone(), p = new V3(), Q = []; for (let i = 0; i < tr.N; i += 6) { p.set(...tr.pts[i].p); Q.push([p.dot(r0), p.dot(u0), p.dot(s)]); }
+    let mejor = null; const m = 34; for (let g = 0; g < 180; g += 3) { const c = Math.cos(g * Math.PI / 180), n = Math.sin(g * Math.PI / 180); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of Q) { const u = x * c + y * n, v = y * c - x * n; if (u < x0) x0 = u; if (u > x1) x1 = u; if (v < y0) y0 = v; if (v > y1) y1 = v; } const A = (x1 - x0 + 2 * m) * (y1 - y0 + 2 * m); if (!mejor || A < mejor.A * .995) mejor = { A, c, n, x0, x1, y0, y1 }; } // se gira el dibujo de la sombra para que la pista lo llene
+    const { c: co, n: se, x0, x1, y0, y1 } = mejor; a.multiplyScalar(co).addScaledVector(u0, se); b.multiplyScalar(co).addScaledVector(r0, -se); let z0 = 1e9, z1 = -1e9; for (const q of Q) { z0 = Math.min(z0, q[2]); z1 = Math.max(z1, q[2]); }
+    const c = a.clone().multiplyScalar((x0 + x1) / 2).addScaledVector(b, (y0 + y1) / 2).addScaledVector(s, z1), k = this.sol.shadow.camera, w = (x1 - x0) / 2 + m, h = (y1 - y0) / 2 + m; k.up.copy(b); k.left = -w; k.right = w; k.top = h; k.bottom = -h; k.near = 1; k.far = 260 + z1 - z0 + 160; this.sol.position.copy(c).addScaledVector(s, 260); this.sol.target.position.copy(c); k.updateProjectionMatrix(); this.sol.updateMatrixWorld(); this.sol.target.updateMatrixWorld();
   }
   sombra() { this.pideSombra = 1; }
   pintaSombra(cam) { // un dibujo de cuatro puntos con todo a la vista: calcula la sombra y deja cada cosa cargada en la tarjeta, para que luego nada dé un tirón
@@ -85,7 +87,7 @@ export class Mundo {
     const R = this.r, gl = this.gl, c = NIVELES[this.nivel]; R.info.reset(); if (this.pideSombra && !o.escena) this.pintaSombra(cam); U.uT.value = o.t % 1000;
     let q = null; if (this.reloj && !this.mide) { this.recoge(); if (this.pend.length < 4) { q = gl.createQuery(); gl.beginQuery(this.reloj.TIME_ELAPSED_EXT, q); } }
     U.uSolC.value = o.coche ? solEn(o.coche.position.x, o.coche.position.z) : 1; if (o.coche) this.somCoche.pinta(o.coche.position, o.coche.quaternion);
-    const w = Math.max(2, Math.round(this.w * this.escala)), h = Math.max(2, Math.round(this.h * this.escala)), rt = this.rt; rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h); rt.scissorTest = true; R.setRenderTarget(rt); R.render(o.escena || this.es, cam);
+    const w = Math.max(2, Math.round(this.w * this.escala)), h = Math.max(2, Math.round(this.h * this.escala)), rt = this.rt; rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h); rt.scissorTest = true; if (!o.escena) this.mapa?.deco.mira?.(cam.position); R.setRenderTarget(rt); R.render(o.escena || this.es, cam);
     const u = this.fin, B = this.bl; u.k.value.set(w / this.w, h / this.h); u.px.value.set(1 / this.w, 1 / this.h);
     if (B.length) {
       const p = this.mPre.uniforms; p.t.value = rt.texture; p.k.value.copy(u.k.value); p.px.value.copy(u.px.value); this.pasa(this.mPre, B[0]); const b = this.mBaja.uniforms, s = this.mSube.uniforms;

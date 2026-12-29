@@ -26,15 +26,15 @@ float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<6;i++){v+=a*nz(p);p=mat2(1.6,1.2
 /**
  * Material del mundo. Opciones: map, color, brillo [dureza, fuerza, reflejo], emite (fuerza de luz propia), plano (caras planas),
  * col (color por vértice), obra (se construye), viento (altura desde la que se mueve), coche (recibe la sombra del coche), sinSombra,
- * mapaMundo (escala del dibujo en metros), transparente, doble, agua.
+ * mapaMundo (escala del dibujo en metros), transparente, doble, agua, corte (hojas recortadas), capas (dibujos apilados: cada cara lleva el suyo en `capa`).
  */
 export function materia(o = {}) {
   const D = {}, u = { ...U, ...o.uni, uColor: { value: new THREE.Color(o.color ?? 0xffffff) } };
-  if (o.agua) u.uOlas = { value: olas() }; if (o.map) { D.MAPA = 1; u.uMap = { value: o.map }; } if (o.mapaMundo) D.MUNDO = o.mapaMundo.toFixed(5);
+  if (o.agua) { u.uOlas = { value: olas() }; D.OLA = (o.ola ?? .55).toFixed(3); } if (o.capas) { D.CAPAS = 1; u.uCapas = { value: o.capas }; } if (o.map) { D.MAPA = 1; u.uMap = { value: o.map }; } if (o.mapaMundo) D.MUNDO = o.mapaMundo.toFixed(5);
   if (o.brillo) { D.BRILLO = 1; u.uBrillo = { value: new THREE.Vector3(...o.brillo) }; } if (o.emite) { D.EMITE = 1; u.uEmite = { value: o.emite }; }
-  for (const [k, n] of [['plano', 'PLANO'], ['col', 'COLOR'], ['obra', 'OBRA'], ['coche', 'COCHE'], ['sinSombra', 'SINSOMBRA'], ['agua', 'AGUA'], ['solo', 'SOLO'], ['suave', 'SUAVE']]) if (o[k]) D[n] = 1;
+  for (const [k, n] of [['plano', 'PLANO'], ['col', 'COLOR'], ['obra', 'OBRA'], ['coche', 'COCHE'], ['sinSombra', 'SINSOMBRA'], ['agua', 'AGUA'], ['solo', 'SOLO'], ['suave', 'SUAVE'], ['corte', 'CORTE']]) if (o[k]) D[n] = 1;
   if (o.viento !== undefined) D.VIENTO = o.viento.toFixed(3); if (o.mueve) { D.MUEVE = 1; u.uMueve = o.mueve; }
-  const m = new THREE.ShaderMaterial({ defines: D, uniforms: u, side: o.doble ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.transparente, depthWrite: o.transparente ? false : true, polygonOffset: !!o.encima, polygonOffsetFactor: -(o.encima || 0), polygonOffsetUnits: -(o.encima || 0), blending: o.suma ? THREE.AdditiveBlending : THREE.NormalBlending,
+  const m = new THREE.ShaderMaterial({ defines: D, uniforms: u, side: o.doble ? THREE.DoubleSide : THREE.FrontSide, transparent: !!o.transparente, depthWrite: o.transparente ? false : true, alphaToCoverage: !!o.corte, polygonOffset: !!o.encima, polygonOffsetFactor: -(o.encima || 0), polygonOffsetUnits: -(o.encima || 0), blending: o.suma ? THREE.AdditiveBlending : THREE.NormalBlending,
     vertexShader: `
     #ifdef COLOR
     attribute vec3 color;
@@ -49,6 +49,9 @@ export function materia(o = {}) {
     varying vec3 vW,vN,vC,vS;varying vec2 vU;
     #ifdef COCHE
     varying vec3 vK,vJ;
+    #endif
+    #ifdef CAPAS
+    attribute float capa;varying float vCa;
     #endif
     void main(){
       vec3 p=position,n=normal;vec3 c=vec3(1.);
@@ -70,6 +73,9 @@ export function materia(o = {}) {
       {float k=clamp((uObra-obra.w)/70.,0.,1.),e=1.-pow(1.-k,3.),a=(1.-e)*.9;vec3 q=p-obra.xyz;q.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*q.xz;p=obra.xyz+q*mix(.55,1.,e);p.y+=(1.-e)*34.-sin(k*3.1416)*1.2*step(.6,k);if(k<=0.)p=vec3(0.,-9999.,0.);}
       #endif
       vW=p;vN=n;vC=c;vU=uv;
+      #ifdef CAPAS
+      vCa=capa;
+      #endif
       #if !defined(SOLO)&&!defined(SINSOMBRA)
       vNu=1.;if(uNubK>0.)vNu=1.-uNubK*(1.-texture2D(uNub,p.xz*${ESC.toFixed(7)}+uT*vec2(${VIENTO})).r)/(1.+distance(cameraPosition.xz,p.xz)*.0011);
       #else
@@ -89,6 +95,9 @@ export function materia(o = {}) {
     uniform vec3 uColor,uSol,uLuz,uAlto,uBajo,uNiebla,uNieblaSol,uCenit,uHoriz;uniform float uNieblaK,uTexel,uSombraK,uT,uTaps;uniform highp float uObra;uniform sampler2DShadow uSombra;
     #ifdef MAPA
     uniform sampler2D uMap;
+    #endif
+    #ifdef CAPAS
+    precision highp sampler2DArray;uniform sampler2DArray uCapas;varying float vCa;
     #endif
     #ifdef AGUA
     uniform sampler2D uOlas;
@@ -128,6 +137,12 @@ export function materia(o = {}) {
       #endif
       ${o.transparente ? 'b*=tx;' : 'b.rgb*=tx.rgb;'}
       #endif
+      #ifdef CORTE
+      {float l=max(0.,.5*log2(max(dot(dFdx(vU),dFdx(vU)),dot(dFdy(vU),dFdy(vU)))*262144.)),a=tx.a*(1.+l*.24);if(vU.x<.5||vU.y<.5)a*=smoothstep(.06,.34,abs(dot(normalize(cross(dFdx(vW),dFdy(vW))),V)));a=clamp((a-.5)/max(fwidth(a),.001)+.5,0.,1.);if(a<.3)discard;b.a=a;}
+      #endif
+      #ifdef CAPAS
+      vec4 tx=texture(uCapas,vec3(vU,floor(vCa+.5)));b.rgb=mix(tx.rgb,tx.rgb*b.rgb,tx.a);
+      #endif
       ${o.pinta || ''}
       vec3 c;
       #ifdef SOLO
@@ -136,10 +151,13 @@ export function materia(o = {}) {
       #ifdef PLANO
       vec3 N=normalize(cross(dFdx(vW),dFdy(vW)));
       #else
-      vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;
+      vec3 N=normalize(vN);
+      #ifndef CORTE
+      if(!gl_FrontFacing)N=-N;
+      #endif
       #endif
       #ifdef AGUA
-      {vec2 q=vW.xz;vec2 o=(texture2D(uOlas,q*.021+uT*vec2(.011,.017)).rg+texture2D(uOlas,q.yx*.0077-uT*vec2(.007,.004)).rg+texture2D(uOlas,q*.083+uT*vec2(-.03,.02)).rg*.6-1.3);float l=1./(1.+dist*.0035);N=normalize(vec3(o.x*.55*l,1.,o.y*.55*l));}
+      {vec2 q=vW.xz;vec2 o=(texture2D(uOlas,q*.021+uT*vec2(.011,.017)).rg+texture2D(uOlas,q.yx*.0077-uT*vec2(.007,.004)).rg+texture2D(uOlas,q*.083+uT*vec2(-.03,.02)).rg*.6-1.3);float l=1./(1.+dist*.0035);N=normalize(vec3(o.x*OLA*l,1.,o.y*OLA*l));}
       #endif
       float nl=dot(N,uSol),s=nl>0.?sombra()*vNu:0.;
       #ifdef SUAVE
@@ -162,7 +180,7 @@ export function materia(o = {}) {
       #endif
       #ifdef BRILLO
       {vec3 H=normalize(V+uSol);float nh=max(dot(N,H),0.),bl=uBrillo.y;
-      #ifdef MAPA
+      #if defined(MAPA)||defined(CAPAS)
       bl*=.4+1.2*tx.g;
       #endif
       if(s>0.&&nh>.8)c+=uLuz*pow(nh,uBrillo.x)*bl*s*max(nl,0.);float f=1.-max(dot(N,V),0.),f2=f*f;f*=f2*f2*uBrillo.z;if(f>.012)c=mix(c,cieloDe(reflect(-V,N)),min(f,.92));}
@@ -185,7 +203,7 @@ export function materia(o = {}) {
 export const CAL = { aniso: 8, tex: new Set() };
 export function filtro(a, renderer) {
   if (CAL.aniso === a) return; CAL.aniso = a; const gl = renderer.getContext(), x = gl.getExtension('EXT_texture_filter_anisotropic'), mx = x ? gl.getParameter(x.MAX_TEXTURE_MAX_ANISOTROPY_EXT) : 1;
-  for (const t of CAL.tex) { t.anisotropy = Math.min(a, t.userData.tope); const h = renderer.properties.get(t).__webglTexture; if (h && x) { renderer.state.bindTexture(gl.TEXTURE_2D, h); gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(mx, t.anisotropy)); } } renderer.state.unbindTexture();
+  for (const t of CAL.tex) { t.anisotropy = Math.min(a, t.userData.tope); const h = renderer.properties.get(t).__webglTexture; if (h && x) { const k = t.isDataArrayTexture ? gl.TEXTURE_2D_ARRAY : gl.TEXTURE_2D; renderer.state.bindTexture(k, h); gl.texParameterf(k, x.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(mx, t.anisotropy)); } } renderer.state.unbindTexture();
 }
 
 export function lienzo(w, h, f, { srgb = true, rep = true, aniso = 8 } = {}) {

@@ -1,1 +1,18 @@
-Guiones con los que se preparó Ingolstadt, por orden: `seg.py` y `edif.py` (calles y casas a partir de capturas del plano de OpenStreetMap), `ruta.py` y `puntos.py` (vértices del recorrido), `traza.mjs` (los pasa a piezas de pista), `ciudad.py`, `tum2.py` (edificios LoD3), `fase2.py` (casas simplificadas), `extra.py` (río, puente y muralla) y `junta.py` (escribe `src/ciudad-datos.js` y el circuito). `sim.mjs` corre la vuelta. Las capturas del plano y el modelo de la TUM no están aquí: hay que descargarlos. Las rutas de carpetas son las de la máquina donde se hizo.
+# Cómo se preparó Ingolstadt
+
+Todo sale de datos abiertos; aquí están los guiones, no los datos (hay que descargarlos). Las rutas de carpetas son las de la máquina donde se hizo.
+
+Coordenadas: metros UTM 32 menos (678000, 5404000); en el juego, `x = este - 500`, `z = -(norte - 350)` e `y = altura - 360`. A lo largo del recorrido se usa `(s, d)`: metros recorridos y metros al eje, positivos a la izquierda.
+
+## trazado/
+1. `mosaico.py` junta la foto aérea oficial (20 cm, a 4 puntos por metro). `sol.py` separa sombras y vegetación.
+2. `via.py`, `libre.py` y `limites.py`: eje de las calles del recorrido, casas de OpenStreetMap y el hueco libre a cada lado. `tum.py` y `poli.py` leen el modelo LoD3 y los polígonos de SUMO Ingolstadt.
+3. `traza_real.py` y `traza2.py` ajustan la curva del circuito dentro de ese hueco, con la altura oficial del terreno. `exporta.py` la escribe en `src/circuitos.json` (pieza `V` de `src/track.js`).
+4. `alturas.py` y `tejados.py`: altura de las casas por su sombra y color del tejado en la foto. `tira.py` saca la calle puesta en recto, para mirarla.
+
+## ciudad/
+Por orden: `plantas.py` (plantas de las casas), `suelo.py` (franjas de suelo de cada calle), `foto.py` (foto del suelo sin sombras, tejados ni coches), `arboles.py` (copas vistas en la foto), `casas.py` (tejados por esqueleto recto y qué pared da a la calle), `tinte.py` (lo claro que es cada tramo de asfalto) y `exporta2.py` (escribe `src/ciudad-datos.js`).
+- `eje.py`: el eje del circuito y el paso de `(s, d)` a metros y al revés.
+- `calles.py`: a mano, calle por calle, calzada, aceras, adoquines, marcas y flechas, leídas en la foto puesta en recto.
+- `fichas.py`: a mano, cómo es cada casa que se ve (plantas, color, ventanas, bajos y tejado). Lo que no se ha podido ver va con una paleta por defecto.
+- `detalles.py`: a mano, dónde cierran las barreras, setos, muros, verjas, coches aparcados, farolas, semáforos y rótulos.

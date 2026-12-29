@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { HALF, sampleAt, estorba } from './track.js';
 import { materia, lienzo } from './pintura.js';
 import { Masa, en, caja, repite } from './masa.js';
+import { hazCalle } from './calle3d.js';
 
 const V = a => new THREE.Vector3(a[0], a[1], a[2]), LOSA = 16, col = new THREE.Color();
 const azar = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -51,6 +52,7 @@ const fijo = (k, f) => FIJO[k] ||= f();
 
 /** Construye la pista. `alto(x,z)` da la altura del terreno. Devuelve el grupo, lo que hay que animar y lo que hay que soltar después. */
 export function hazPista(tr, T, alto) {
+  if (tr.calle) return hazCalle(tr, T, alto);
   const grupo = new THREE.Group(), { pts, N } = tr, tira = [], cerrada = !tr.abierta, tex = [dibujaBorde(T), dibujaMuro(T)], asf = fijo('asf' + T.asfalto, () => dibujaAsfalto(T.asfalto));
   const P = i => pts[cerrada ? i % N : Math.min(i, N - 1)], sDe = i => i >= N ? tr.length : pts[i].s, losas = Math.ceil((cerrada ? N : N - 1) / LOSA), O = [];
   for (let j = 0; j < losas; j++) { const m = P(Math.min(N - 1, j * LOSA + LOSA / 2)); O.push([m.p[0], m.p[1], m.p[2], sDe(j * LOSA)]); }
@@ -66,7 +68,7 @@ export function hazPista(tr, T, alto) {
     }
   };
   const pon = (M, mat, o = {}) => { if (!M.i.length) return null; const m = new THREE.Mesh(M.geo(), mat); m.frustumCulled = false; m.castShadow = !!o.sombra; m.renderOrder = o.orden || 0; grupo.add(m); return m; };
-  const H = tr.half || HALF, calle = tr.calle, K = { doble: true, obra: true };
+  const H = tr.half || HALF, K = { doble: true, obra: true };
   // el color de cada neón se derrama en el asfalto que tiene al lado; de noche, mucho más
   const NEO = T.neon.map(x => ({ value: new THREE.Color(x) })), derrame = { uni: { uN0: NEO[0], uN1: NEO[1], uN2: NEO[2], uN3: NEO[3], uDer: { value: T.neonPiso } }, dec: 'uniform vec3 uN0,uN1,uN2,uN3;uniform float uDer;',
     luz: '{float e=abs(vU.x*2.-1.);if(e>.35){float w=.5+.5*sin(vU.y*24./90.);e*=e;e*=e;c+=(vU.x<.5?mix(uN0,uN1,w):mix(uN2,uN3,w))*(e*e*.55+e*.16)*uDer*(.35+b.g*3.);}}' };
@@ -76,7 +78,7 @@ export function hazPista(tr, T, alto) {
   // canto y panza del tablero
   { const M = new Masa(), c1 = new THREE.Color(T.chapa[2]), c2 = new THREE.Color(T.chapa[1]), c3 = new THREE.Color(0x9aa0ac), g = c => (s, x) => x.copy(c);
     for (const s of [-1, 1]) { const f = (a, b, c) => s > 0 ? cinta(M, a, b, { color: g(c) }) : cinta(M, [-b[0], b[1]], [-a[0], a[1]], { color: g(c) }); f([H + .35, 1.15], [H + .75, 1.12], c3); f([H + .75, 1.12], [H + .95, -.35], c1); f([H + .95, -.35], [H + 1, -.62], c2); f([H + 1, -.62], [H + .7, -1.35], c1); }
-    if (!calle) cinta(M, [H + .7, -1.35], [-H - .7, -1.35], { color: g(new THREE.Color(0x4a4e58)) }); pon(M, materia({ ...K, col: true, brillo: [40, .5, .3] }), { sombra: true }); }
+    cinta(M, [H + .7, -1.35], [-H - .7, -1.35], { color: g(new THREE.Color(0x4a4e58)) }); pon(M, materia({ ...K, col: true, brillo: [40, .5, .3] }), { sombra: true }); }
   // neón de los muros, distinto a cada lado para no perderse
   { const M = new Masa(), A = T.neon.map(x => new THREE.Color(x)); for (const s of [-1, 1]) { const a = A[s < 0 ? 0 : 2], b = A[s < 0 ? 1 : 3], f = (x, c) => c.copy(a).lerp(b, .5 + .5 * Math.sin(x / 90)); if (s > 0) { cinta(M, [H + .30, 1.13], [H + .42, 1.36], { color: f }); cinta(M, [H + .42, 1.36], [H + .62, 1.13], { color: f }); } else { cinta(M, [-H - .42, 1.36], [-H - .30, 1.13], { color: f }); cinta(M, [-H - .62, 1.13], [-H - .42, 1.36], { color: f }); } } pon(M, materia({ ...K, col: true, solo: true, emite: 1.9 })); }
   // turbos
@@ -85,9 +87,9 @@ export function hazPista(tr, T, alto) {
     const L = new Masa(); for (const s of [-1, 1]) cinta(L, s < 0 ? [-5.7, .07] : [5.35, .07], s < 0 ? [-5.35, .07] : [5.7, .07], { si: q => q.boost, color: (x, c) => c.set(0xffd070) }); pon(L, materia({ ...K, col: true, solo: true, emite: 1.7, encima: 3 })); }
   // --- piezas repetidas: costillas bajo el tablero, columnas, flechas y banderas
   const met = materia({ obra: true, col: true, brillo: [36, .5, .3] }), postes = [], cost = [], fle = [];
-  { const g = new Masa(), c = 0x5b606c; g.mete(caja(22.6, .42, .6), en(0, -1.62, 0), c); for (const s of [-1, 1]) { g.mete(caja(.34, 1.5, .5), en(s * 11.45, -.95, 0, 0, 0, s * .16), T.chapa[1]); g.mete(caja(4.2, .26, .4), en(s * 9.2, -2.05, 0, 0, 0, s * .22), c); } for (let i = 5; i < N - 1; i += 7) { const q = pts[i]; if (calle || q.gap || q.cv > .004) continue; const o = obraDe(i); cost.push({ m: marco3(q), o: [o[0], o[1], o[2], o[3] + 14] }); } const m = repite(g.geo(), met, cost, true); m.castShadow = true; grupo.add(m); }
+  { const g = new Masa(), c = 0x5b606c; g.mete(caja(22.6, .42, .6), en(0, -1.62, 0), c); for (const s of [-1, 1]) { g.mete(caja(.34, 1.5, .5), en(s * 11.45, -.95, 0, 0, 0, s * .16), T.chapa[1]); g.mete(caja(4.2, .26, .4), en(s * 9.2, -2.05, 0, 0, 0, s * .22), c); } for (let i = 5; i < N - 1; i += 7) { const q = pts[i]; if (q.gap || q.cv > .004) continue; const o = obraDe(i); cost.push({ m: marco3(q), o: [o[0], o[1], o[2], o[3] + 14] }); } const m = repite(g.geo(), met, cost, true); m.castShadow = true; grupo.add(m); }
   { const g = new Masa(); g.mete(new THREE.CylinderGeometry(.85, 1.15, 1, 10, 1, true), en(0, .5, 0), 0xb4b1ab); const cab = new Masa(); cab.mete(caja(13, .8, 1.7), en(0, -.4, 0), 0xa8a59f); cab.mete(caja(9, .7, 1.5), en(0, -1.1, 0), 0x99968f); const L2 = [];
-    for (let i = 10; i < N - 1; i += 20) { const q = pts[i]; if (calle || q.gap || q.loop || q.up[1] < .72) continue; const o = obraDe(i), w = [o[0], o[1], o[2], o[3] + 26]; let hay = 0; for (const s of [-4.6, 4.6]) { const x = q.p[0] + q.r[0] * s, y = q.p[1] + q.r[1] * s - q.up[1] * 2.6, z = q.p[2] + q.r[2] * s, h = alto(x, z); if (y - h < 1.2) continue; if (pts.some((k, n) => n % 3 === 0 && Math.abs(n - i) > 24 && k.p[1] < y && Math.hypot(k.p[0] - x, k.p[2] - z) < 13.5)) continue; hay = 1; postes.push({ m: en(x, h - 1.5, z, 0, 0, 0, 1, y - h + 1.5, 1), o: w }); } if (hay) L2.push({ m: marco3(q).multiply(en(0, -1.9, 0)), o: w }); }
+    for (let i = 10; i < N - 1; i += 20) { const q = pts[i]; if (q.gap || q.loop || q.up[1] < .72) continue; const o = obraDe(i), w = [o[0], o[1], o[2], o[3] + 26]; let hay = 0; for (const s of [-4.6, 4.6]) { const x = q.p[0] + q.r[0] * s, y = q.p[1] + q.r[1] * s - q.up[1] * 2.6, z = q.p[2] + q.r[2] * s, h = alto(x, z); if (y - h < 1.2) continue; if (pts.some((k, n) => n % 3 === 0 && Math.abs(n - i) > 24 && k.p[1] < y && Math.hypot(k.p[0] - x, k.p[2] - z) < 13.5)) continue; hay = 1; postes.push({ m: en(x, h - 1.5, z, 0, 0, 0, 1, y - h + 1.5, 1), o: w }); } if (hay) L2.push({ m: marco3(q).multiply(en(0, -1.9, 0)), o: w }); }
     const m = repite(g.geo(), met, postes, true), m2 = repite(cab.geo(), met, L2, true); m.castShadow = m2.castShadow = true; grupo.add(m, m2); }
   { // flechas de curva: cuanto más cerrada, más juntas
     let ult = -99; for (const [i, q] of pts.entries()) { const k = Math.abs(q.kr); if (k < 1 / 97 || q.loop || q.s - ult < (k > 1 / 70 ? 11 : 16)) continue; ult = q.s; const lado = -Math.sign(q.kr); if (estorba(tr, q.p[0] + q.r[0] * lado * (H + 1.7), q.p[2] + q.r[2] * lado * (H + 1.7), q.p[1] - 1, q.p[1] + 5, q.s)) continue; const up = V(q.up), r = V(q.r), z = V(q.t).negate().addScaledVector(r, -lado * .75).normalize(), x = new THREE.Vector3().crossVectors(up, z).normalize(), sg = Math.sign(x.dot(r)) * -lado, p = V(q.p).addScaledVector(r, lado * (H + 1.7)).addScaledVector(up, 2.95), o = obraDe(i), w = [o[0], o[1], o[2], o[3] + 30]; fle.push({ p, x, up, z, sg, w }); }
@@ -96,7 +98,7 @@ export function hazPista(tr, T, alto) {
   // --- arcos: salida, meta y controles
   const luces = new Masa(), arm = new Masa(), F = [];
   const arcoEn = (s, texto, fondo, luz, cuadros) => { const q = sampleAt(tr, s), M = marco3(q), o0 = obraDe(q.i), o = [o0[0], o0[1], o0[2], o0[3] + 40];
-    for (const k of [-1, 1]) { arm.mete(caja(1.5, 12.4, 1.5), M.clone().multiply(en(k * (H + (calle ? 1.5 : 2)), 4.6, 0)), 0x20262f, o); arm.mete(caja(2.2, .6, 2.2), M.clone().multiply(en(k * (H + (calle ? 1.5 : 2)), 10.6, 0)), fondo[0], o); luces.mete(caja(.3, 8.6, .3), M.clone().multiply(en(k * (H + 1.1), 5, .7)), luz, o); }
+    for (const k of [-1, 1]) { arm.mete(caja(1.5, 12.4, 1.5), M.clone().multiply(en(k * (H + 2), 4.6, 0)), 0x20262f, o); arm.mete(caja(2.2, .6, 2.2), M.clone().multiply(en(k * (H + 2), 10.6, 0)), fondo[0], o); luces.mete(caja(.3, 8.6, .3), M.clone().multiply(en(k * (H + 1.1), 5, .7)), luz, o); }
     arm.mete(caja(H * 2 + 5.6, 3.1, 1.5), M.clone().multiply(en(0, 11.9, 0)), 0x20262f, o); arm.mete(caja(H * 2 + 6.2, .35, 1.9), M.clone().multiply(en(0, 13.6, 0)), fondo[0], o); luces.mete(caja(H * 2 + 2.4, .26, .3), M.clone().multiply(en(0, 10.15, .7)), luz, o);
     const t = rotulo(texto, fondo, cuadros); tex.push(t); const g = new THREE.PlaneGeometry(H * 2 + 2, (H * 2 + 2) * 160 / 1024); const w = new Float32Array(16); for (let i = 0; i < 4; i++) w.set(o, i * 4); g.applyMatrix4(M.clone().multiply(en(0, 11.9, .8))); g.setAttribute('obra', new THREE.BufferAttribute(w, 4)); F.push(new THREE.Mesh(g, materia({ obra: true, map: t, solo: true, emite: T.faros ? 1.25 : 1.05 }))); };
   arcoEn(tr.s0 + 3, 'SALIDA', ['#c4162a', '#ff6a1a'], 0xffffff, true); tr.cps.forEach((s, i) => arcoEn(s, tr.nombres?.[i] || 'CONTROL ' + (i + 1), ['#0b4f8a', '#12a5d8'], 0x35d6ff)); if (tr.abierta) arcoEn(tr.meta, 'META', ['#141824', '#3a4258'], 0xffffff, true);

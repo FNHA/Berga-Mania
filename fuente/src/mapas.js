@@ -105,14 +105,14 @@ export function traza(r, largo = 1500, { pide = {}, resto = 'sorpresa', ritmo = 
 
 /** Trazada de carrera: la línea con menos curvatura que cabe en la pista (de lejos a cerca, para que sea larga). */
 export function trazada(tr, margen = 2.4) {
-  const H = tr.half || HALF, lim = H - (H < HALF ? Math.min(margen, 1.9) : margen), N = tr.N, L = tr.length; let q = null, d = null, h = 0;
-  const lee = s => { if (!d) return 0; const K = d.length, x = Math.max(0, Math.min(K - 1.001, s / L * N / h)), i = Math.floor(x), t = x - i, g = j => d[j < 0 ? 0 : j >= K ? K - 1 : j], a = g(i - 1), b = g(i), c = g(i + 1), e = g(i + 2); return Math.max(-lim, Math.min(lim, .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t * t * t))); };
+  const H = tr.half || HALF, V = !!tr.calle, limDe = w => w - (w < HALF ? Math.min(margen, V ? Math.min(1.9, w * .58) : 1.9) : margen), fijo = limDe(H), N = tr.N, L = tr.length, lim = s => { if (!V) return fijo; const x = Math.max(0, Math.min(N - 1.001, s / L * N)), i = Math.floor(x), t = x - i; return limDe(tr.pts[i].w * (1 - t) + tr.pts[Math.min(N - 1, i + 1)].w * t); }; let q = null, d = null, h = 0;
+  const lee = s => { if (!d) return 0; const K = d.length, x = Math.max(0, Math.min(K - 1.001, s / L * N / h)), i = Math.floor(x), t = x - i, g = j => d[j < 0 ? 0 : j >= K ? K - 1 : j], a = g(i - 1), b = g(i), c = g(i + 1), e = g(i + 2); const lm = lim(s); return Math.max(-lm, Math.min(lm, .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - e) * t * t + (3 * b - a - 3 * c + e) * t * t * t))); };
   for (const [paso, vueltas] of H < HALF ? [[16, 150], [8, 150], [4, 120], [2, 60]] : [[32, 150], [16, 120], [8, 60]]) { // en calles, curvas más cerradas y trazada más fina
     const K = Math.ceil(N / paso), n = new Float64Array(K), P = []; for (let k = 0; k < K; k++) { const a = tr.pts[Math.min(N - 1, k * paso)]; P.push(a); n[k] = lee(a.s); } d = n; h = paso; q = P;
     const ve = tr.abierta ? k => k < 0 ? 0 : k >= K ? K - 1 : k : k => (k + K) % K, X = P.map((a, k) => [a.p[0] + a.r[0] * n[k], a.p[1] + a.r[1] * n[k], a.p[2] + a.r[2] * n[k]]);
     for (let it = 0; it < vueltas; it++) for (let k = 0; k < K; k++) {
       const a = P[k]; let v = 0;
-      if (!(a.loop || a.gap || a.malla || a.vuela)) { const e = X[ve(k - 2)], f = X[ve(k - 1)], g = X[ve(k + 1)], i = X[ve(k + 2)]; for (let j = 0; j < 3; j++) v += ((4 * (f[j] + g[j]) - e[j] - i[j]) / 6 - a.p[j]) * a.r[j]; v = n[k] + (v - n[k]) * 1.25; const m = a.boost ? Math.min(lim, 4.4) : lim; v = v < -m ? -m : v > m ? m : v; } // las flechas se pisan
+      if (!(a.loop || a.gap || a.malla || a.vuela)) { const e = X[ve(k - 2)], f = X[ve(k - 1)], g = X[ve(k + 1)], i = X[ve(k + 2)]; for (let j = 0; j < 3; j++) v += ((4 * (f[j] + g[j]) - e[j] - i[j]) / 6 - a.p[j]) * a.r[j]; v = n[k] + (v - n[k]) * 1.25; const lm = V ? limDe(a.w) : fijo, m = a.boost ? Math.min(lm, 4.4) : lm; v = v < -m ? -m : v > m ? m : v; } // las flechas se pisan
       n[k] = v; for (let j = 0; j < 3; j++) X[k][j] = a.p[j] + a.r[j] * v;
     }
   }
@@ -136,11 +136,12 @@ export const aFondo = tr => { const v = vuelta(tr, F.planea(tr, trazada(tr, 4.6)
 /** El tiempo de la casa: la mejor vuelta limpia entre unas cuantas trazadas y ritmos. Con ritmo 9 no levanta nunca el pie. */
 export function casa(tr) {
   const l = trazada(tr, 3); let m = null, mejor = null;
-  if (tr.frena) for (const [f, k] of [[1, 1], [1, .95], [1, .9], [1, .86], [.9, .96], [.85, .86], [.6, .76], [0, .62], [0, .5]]) { if (m && k < .8) break; const v = vuelta(tr, F.planea(tr, s => l(s) * f, k), { max: m ? m.t : 75 }); if (v.caidas || v.golpes || m && v.t >= m.t) continue; m = v; mejor = [f, k]; } // aquí hay que frenar: se queda con el ritmo limpio más rápido
+  if (tr.half < HALF && tr.pts[0].w !== tr.half) for (const [f, k] of [[1, 1], [1, .95], [1, .9], [1, .86], [.95, .84], [.9, .8], [.85, .76], [.8, .72], [.6, .64], [.3, .56], [0, .5]]) { if (m && k < .74) break; const v = vuelta(tr, F.planea(tr, s => l(s) * f, k), { max: m ? m.t : 140 }); if (v.caidas || v.golpes || m && v.t >= m.t) continue; m = v; mejor = [f, k]; } // calle de verdad: estrecha y larga
+  else if (tr.frena) for (const [f, k] of [[1, 1], [1, .95], [1, .9], [1, .86], [.9, .96], [.85, .86], [.6, .76], [0, .62], [0, .5]]) { if (m && k < .8) break; const v = vuelta(tr, F.planea(tr, s => l(s) * f, k), { max: m ? m.t : 75 }); if (v.caidas || v.golpes || m && v.t >= m.t) continue; m = v; mejor = [f, k]; } // aquí hay que frenar: se queda con el ritmo limpio más rápido
   else for (const [f, k] of [[1, 9], [.8, 9], [1, 1.1], [.6, 1.1], [1, .92], [.5, .85], [0, .75], [0, .6]]) {
     if (m && k < 9) break; const plan = F.planea(tr, s => l(s) * f, k), v = vuelta(tr, plan, { max: m ? m.t : 75 }); if (v.caidas || v.golpes || m && v.t >= m.t) continue; m = v; mejor = [f, k];
   }
-  const [f, k] = mejor || [0, .5], v = vuelta(tr, F.planea(tr, s => l(s) * f, k), { graba: 1 });
+  const [f, k] = mejor || [0, .5], v = vuelta(tr, F.planea(tr, s => l(s) * f, k), { graba: 1, max: 140 });
   return { t: v.t, cp: v.cp, ghost: v.ghost, golpes: v.golpes, caidas: v.caidas, cae: v.cae, f, k };
 }
 /** Medallas a partir del tiempo de la casa; ganar a la casa es el diamante. */

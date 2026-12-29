@@ -12,6 +12,9 @@ export function empiezaMapa(P) {
   const o = P.m ? P.m.j.some(j => j.best != null) ? orden(P) : P.m.orden : P.sale || P.jug.map((_, i) => i); P.n++;
   P.m = { orden: o, cur: -1, lider: -1, listo: false, j: P.jug.map(() => ({ fuel: P.gasolina, best: null, cp: null, vueltas: 0, salidas: 0, salto: 0 })) }; return P.m;
 }
+/** Depósito de este mapa: el elegido y, si la vuelta es larga, más, para que den casi tantas vueltas como en uno corto. `vuelta`: segundos de la casa. */
+export function llena(P, vuelta) { if (P.m.tope) return; P.m.tope = vuelta > 40 && vuelta < 99 && P.gasolina < 9999 ? Math.round(P.gasolina * vuelta / 320) * 10 : P.gasolina; for (const j of P.m.j) if (!j.salidas) j.fuel = P.m.tope; }
+export const tanque = P => P.m?.tope || P.gasolina;
 const libre = (m, i, solo) => m.j[i].fuel > 0 && (solo || i !== m.lider);
 /** Quién coge el mando: el último de los que aún pueden correr (sin tiempo es lo peor), y no lo suelta hasta que adelanta a
  *  alguien o se queda sin gasolina. Así, al empezar el mapa, cada uno corre una vez. -1 si el mapa ha terminado. */

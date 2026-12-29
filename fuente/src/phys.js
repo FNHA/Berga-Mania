@@ -75,9 +75,9 @@ function masaInv(c, r, n) { // 1 + n·((I⁻¹(r×n))×r)
 const punto = (c, x, y, z) => [c.l[0] * x + c.u[0] * y + c.f[0] * z, c.l[1] * x + c.u[1] * y + c.f[1] * z, c.l[2] * x + c.u[2] * y + c.f[2] * z];
 const inclina = (x, a, b) => x < a ? 0 : x > b ? 1 : 1 - Math.cos((x - a) / (b - a) * Math.PI / 2); // agarre y tracción que quedan según lo tumbado que va el coche
 
-let HALF = ANCHO; const pt = [0, 0, 0], M = [0, 0, 0], sal = [0, 0, 0]; let haySal = 0; // medio ancho de la pista en uso, pares de fuerzas del paso y lo que hay que sacar al coche de lo que pisa
+const pt = [0, 0, 0], M = [0, 0, 0], sal = [0, 0, 0]; let haySal = 0; // pares de fuerzas del paso y lo que hay que sacar al coche de lo que pisa
 export function step(tr, c, inp, dt = DT) {
-  if (c.done) return; HALF = tr.half || ANCHO;
+  if (c.done) return;
   c.hit = 0; c.landed = 0; c.tierra = 0; c.chof = 0; c.raspa = Math.max(0, c.raspa - dt * 8);
   // cerca de un golpe fuerte el paso se parte: así el coche nunca se hunde de una vez más de unos centímetros
   const n = c.T.n, va = Math.abs(dot(c.v, n)) + 1.6 * Math.hypot(c.w[0], c.w[1], c.w[2]), m = c.h < 1.6 + va * dt * 2 || c.ido ? clamp(Math.ceil(va * dt / .05), 1, 6) : 1; for (let k = 0; k < m && !c.done; k++) trozo(tr, c, inp, dt / m);
@@ -178,16 +178,18 @@ function pisaC(c, n, h, x, y, z, k, quita) {
   empuja(c, D3, -(a * D3[0] + b * D3[1] + d * D3[2]) * quita); return -vn;
 }
 const A3 = [0, 0, 0], NT = [0, 0, 0], NM = [0, 0, 0];
+/** Muro del lado de `d` visto desde el punto W: deja su normal en NM y devuelve lo que falta para tocarlo. Donde la calle se estrecha, el muro va sesgado. */
+function muroEn(W, d) { const s = -Math.sign(d), e = W.dw, k = e ? 1 / Math.sqrt(1 + e * e) : 1; for (let i = 0; i < 3; i++) NM[i] = e ? (W.r[i] * s + W.t[i] * e) * k : W.r[i] * s; return (W.w - .05 + W.d * s) * k; }
 /** Altura y normal del terreno de fuera de la pista. */
 function campo(tr, p) { const y = tr.suelo(p[0], p[2]), a = tr.suelo(p[0] - 1, p[2]) - tr.suelo(p[0] + 1, p[2]), b = tr.suelo(p[0], p[2] - 1) - tr.suelo(p[0], p[2] + 1), l = Math.hypot(a, 2, b); NT[0] = a / l; NT[1] = 2 / l; NT[2] = b / l; return (p[1] - y) * NT[1]; }
 function choca(tr, c, T, dt) {
-  const sub = (Math.floor(.01 * (Math.hypot(c.v[0], c.v[1], c.v[2]) + Math.hypot(c.w[0], c.w[1], c.w[2])) / .3) + 1) * 100 * dt, qR = 1 - Math.pow(P.rueda, sub), qC = 1 - Math.pow(P.chapa, sub), lim = HALF - .05, fuera = tr.suelo && (c.ido || T.h < -1 || Math.abs(T.d) > HALF + .8), borde = !T.gap && Math.abs(T.d) > HALF - 3 && Math.abs(T.d) < HALF + 1.5;
+  const sub = (Math.floor(.01 * (Math.hypot(c.v[0], c.v[1], c.v[2]) + Math.hypot(c.w[0], c.w[1], c.w[2])) / .3) + 1) * 100 * dt, qR = 1 - Math.pow(P.rueda, sub), qC = 1 - Math.pow(P.chapa, sub), fuera = tr.suelo && (c.ido || T.h < -1 || Math.abs(T.d) > T.w + .8), borde = !T.gap && Math.abs(T.d) > T.w - 3 && Math.abs(T.d) < T.w + 1.5;
   const antes = c.algo, volaba = c.airT; let cae = 0, muro = 0, suelo = 0, cerca = 9; sal[0] = sal[1] = sal[2] = haySal = 0; c.algo = 0; c.vez ^= 1; const toca0 = c.toca0 ||= [0, 0, 0, 0];
   rosca = T.loop ? T.n : null; for (let j = 0; j < 4; j++) { // un paso en un orden y el siguiente en el otro: así ningún lado manda
     const i = c.vez ? j : 3 - j, [x, z] = RUEDAS[i], y = P.buje - c.abs[i]; toca0[i] = c.toca[i]; c.toca[i] = 0; const r = mundo(c, x, y, z); A3[0] = c.p[0] + r[0]; A3[1] = c.p[1] + r[1]; A3[2] = c.p[2] + r[2]; const W = locate(tr, A3, c.i, c.W);
     if (!W.gap) {
-      cerca = Math.min(cerca, W.h); if (Math.abs(W.d) < HALF + .4 && W.h < P.radio && W.h > -.3) { const g = pisaR(c, i, W.n, W.h, x, y, z, qR, qC, 0); if (g > 0 && !toca0[i]) cae = Math.max(cae, g); }
-      if (borde && W.h > -.4 && W.h < 1.35) { const s = -Math.sign(W.d), h = lim - Math.abs(W.d); if (h < P.radio && h > -1.6) { NM[0] = W.r[0] * s; NM[1] = W.r[1] * s; NM[2] = W.r[2] * s; const g = pisaR(c, i, NM, h, x, y, z, qR, qC, 1); if (g >= 0) { muro = Math.max(muro, g, .01); c.raspaLado = Math.sign(W.d); } } }
+      cerca = Math.min(cerca, W.h); if (Math.abs(W.d) < W.w + .4 && W.h < P.radio && W.h > -.3) { const g = pisaR(c, i, W.n, W.h, x, y, z, qR, qC, 0); if (g > 0 && !toca0[i]) cae = Math.max(cae, g); }
+      if (borde && W.h > -.4 && W.h < 1.35) { const h = muroEn(W, W.d); if (h < P.radio && h > -1.6) { const g = pisaR(c, i, NM, h, x, y, z, qR, qC, 1); if (g >= 0) { muro = Math.max(muro, g, .01); c.raspaLado = Math.sign(W.d); } } }
     }
     if (fuera && !c.toca[i]) { const h = campo(tr, A3); if (h < P.radio) { const g = pisaR(c, i, NT, h, x, y, z, qR, qC, 0); if (g > c.tierra) pisaTierra(c, g); } }
     suelo += c.toca[i];
@@ -197,9 +199,9 @@ function choca(tr, c, T, dt) {
     const r = mundo(c, x, y, z), cx = c.p[0] + r[0], cy = c.p[1] + r[1], cz = c.p[2] + r[2];
     { // se mira el suelo debajo del punto que más baja, no debajo del centro: en un looping no es el mismo
       const k = sobresale(c, n, a, b, d, sn, cs), e = mundo(c, S3[0], S3[1], S3[2]); A3[0] = cx - e[0]; A3[1] = cy - e[1]; A3[2] = cz - e[2]; const W = locate(tr, A3, c.i, c.W);
-      if (!W.gap && Math.abs(W.d) < HALF + .3 && W.h < 0 && W.h > -.8) { const g = pisaC(c, W.n, k + W.h, x, y, z, k, qC); if (g > 0) { c.raspa = Math.max(c.raspa, .5); if (!antes) cae = Math.max(cae, g); } }
+      if (!W.gap && Math.abs(W.d) < W.w + .3 && W.h < 0 && W.h > -.8) { const g = pisaC(c, W.n, k + W.h, x, y, z, k, qC); if (g > 0) { c.raspa = Math.max(c.raspa, .5); if (!antes) cae = Math.max(cae, g); } }
     }
-    if (borde) { const s = -Math.sign(T.d); NM[0] = T.r[0] * s; NM[1] = T.r[1] * s; NM[2] = T.r[2] * s; A3[0] = cx; A3[1] = cy; A3[2] = cz; const W = locate(tr, A3, c.i, c.W), h = lim - Math.abs(W.d); if (!W.gap && W.h > -.4 && W.h < 1.5 && h > -1.6) { NM[0] = W.r[0] * s; NM[1] = W.r[1] * s; NM[2] = W.r[2] * s; const k = sobresale(c, NM, a, b, d, sn, cs); if (h < k) { const g = pisaC(c, NM, h, x, y, z, k, qC); muro = Math.max(muro, g, .01); c.raspaLado = Math.sign(W.d); } } }
+    if (borde) { A3[0] = cx; A3[1] = cy; A3[2] = cz; const W = locate(tr, A3, c.i, c.W), h = muroEn(W, T.d); if (!W.gap && W.h > -.4 && W.h < 1.5 && h > -1.6) { const k = sobresale(c, NM, a, b, d, sn, cs); if (h < k) { const g = pisaC(c, NM, h, x, y, z, k, qC); muro = Math.max(muro, g, .01); c.raspaLado = Math.sign(W.d); } } }
     if (fuera) { A3[0] = cx; A3[1] = cy; A3[2] = cz; const h = campo(tr, A3), k = sobresale(c, NT, a, b, d, sn, cs); if (h < k && h > -3) { const g = pisaC(c, NT, Math.max(h, -.5), x, y, z, k, qC); if (g > c.tierra) pisaTierra(c, g); } }
   }
   rosca = null; if (haySal) { const m = Math.hypot(sal[0], sal[1], sal[2]); if (m > .01) for (let i = 0; i < 3; i++) c.p[i] += sal[i] * (m - .01) / m; }
@@ -214,14 +216,14 @@ function choca(tr, c, T, dt) {
 function pisaTierra(c, g) { c.tierra = g; const r = R3; for (let i = 0; i < 3; i++) c.pTierra[i] = c.p[i] + r[i]; }
 
 /** ¿Pasa el coche por dentro de la pista? Los controles y la meta solo cuentan así: volando por fuera, no. */
-export const dentro = c => Math.abs(c.d) < HALF + 1 && c.h > -2;
+export const dentro = c => Math.abs(c.d) < (c.q2?.w ?? ANCHO) + 1 && c.h > -2;
 
 function vigila(tr, c, inp, T, dt) {
-  if (c.suelo === 4 && !T.loop && !T.gap && !T.rampa && Math.abs(c.d) < HALF - 1.5 && c.v[0] * T.t[0] + c.v[1] * T.t[1] + c.v[2] * T.t[2] > 12) { c.segT += dt; if (c.segT > .25) { c.segT = 0; c.seguro = { s: c.s, v: c.vel }; } }
+  if (c.suelo === 4 && !T.loop && !T.gap && !T.rampa && Math.abs(c.d) < T.w - Math.min(1.5, T.w * .4) && c.v[0] * T.t[0] + c.v[1] * T.t[1] + c.v[2] * T.t[2] > 12) { c.segT += dt; if (c.segT > .25) { c.segT = 0; c.seguro = { s: c.s, v: c.vel }; } }
   if (tr.suelo) { // en el juego se cae de verdad: vuelve al poco de dar contra el suelo
-    const ido = T.h < -1.6 || Math.abs(T.d) > HALF + 9 || Math.abs(T.d) > HALF + .8 && T.h < -.4; if (!ido && c.suelo) c.ido = c.idoG = 0; else if (ido || c.ido) { c.ido += dt; if (c.idoG || c.tierra || c.moja) c.idoG += dt; }
+    const ido = T.h < -1.6 || Math.abs(T.d) > T.w + 9 || Math.abs(T.d) > T.w + .8 && T.h < -.4; if (!ido && c.suelo) c.ido = c.idoG = 0; else if (ido || c.ido) { c.ido += dt; if (c.idoG || c.tierra || c.moja) c.idoG += dt; }
     if (c.idoG > FUERA || c.ido > 3.4) return respawn(tr, c);
-  } else c.fuera = T.h < -4 || Math.abs(T.d) > HALF + 9 || c.p[1] < -4.3 ? c.fuera + dt : 0;
+  } else c.fuera = T.h < -4 || Math.abs(T.d) > T.w + 9 || c.p[1] < -4.3 ? c.fuera + dt : 0;
   c.volcado = !c.air && c.suelo < 3 || dot(c.u, T.n) < .2 && T.h < 1.6 ? c.volcado + dt : 0;
   c.parado = c.vel < 2.5 && c.t > 1.5 && inp.gas > .3 && !c.air ? c.parado + dt : 0; // solo para avisar: de un muro se sale dando marcha atrás
   if (c.fuera > .3 || c.volcado > 1.3 && !c.ido || c.airT > 5) respawn(tr, c); // fuera de la pista o volcado: vuelve al último sitio seguro
@@ -266,6 +268,6 @@ export function autopilot(tr, c, plan) {
 // piloto que repite una trazada guardada: d(s) lateral, ritmo v(s) y derrapes en sitios concretos
 export function pilotoCasa(tr, g) {
   const K = g.d.length, crom = (a, x) => { const i = Math.floor(x), t = x - i, h = j => a[clamp(j, 0, K - 1)], p0 = h(i - 1), p1 = h(i), p2 = h(i + 1), p3 = h(i + 2); return .5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (3 * p1 - p0 - 3 * p2 + p3) * t * t * t); };
-  const plan = planea(tr, s => clamp(crom(g.d, s / tr.length * (K - 1)), -HALF + 1.6, HALF - 1.6), 1); for (let i = 0; i < tr.N; i++) plan.vm[i] *= clamp(crom(g.v, tr.pts[i].s / tr.length * (K - 1)), .7, 1.4);
+  const plan = planea(tr, s => clamp(crom(g.d, s / tr.length * (K - 1)), -(tr.half || ANCHO) + 1.6, (tr.half || ANCHO) - 1.6), 1); for (let i = 0; i < tr.N; i++) plan.vm[i] *= clamp(crom(g.v, tr.pts[i].s / tr.length * (K - 1)), .7, 1.4);
   return c => { const a = autopilot(tr, c, plan); a.gas *= g.gas; for (const x of g.der) if (c.s > x.s && c.s < x.s + x.l) { a.brake = c.s < x.s + x.f ? 1 : 0; a.gas = g.gas; a.steer = x.st * x.sg; } return a; };
 }

@@ -10,6 +10,7 @@ export const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const norm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
 
+// V calle de verdad [largo, {eje, alto, ancho…}]: línea por puntos, con su altura y su ancho en cada sitio (ver `calle`)
 // S recta [largo,{dy,turbo,x,y,salida,meta,baches,alto}] · C curva [radio, grados (+ derecha), {peralte, dy, turbo}] · R rampa · G hueco · L aterrizaje · O looping · T tirabuzón [largo, vueltas (+ derecha), radio del tubo]
 export const LAYOUT = [
   ['S', 64], ['S', 36, { turbo: 1 }], ['S', 40],
@@ -48,13 +49,25 @@ function bucle(R, lat) { return HECHAS['O' + R + '_' + lat] ||= (() => { let a =
 /** Tirabuzón de `L` metros, con `n` vueltas por dentro de un tubo de radio `r`. */
 function tubo(L, n, r) { return HECHAS['T' + L + '_' + n + '_' + r] ||= (() => { const f = n > 1 ? .2 : .3, pico = n * 2 * Math.PI / (L * (1 - f)), sa = clamp(r * pico, .3, .8); return rosca(1 / (pico * sa), Math.asin(sa), n * 2 * Math.PI, f, 1.4); })(); }
 
+/** Calle real: `eje` son los puntos de control (x, z) en centímetros de una curva B cúbica con un nudo cada `paso` metros; `alto` y `ancho`,
+ *  la altura y el medio ancho en centímetros en cada nudo. Los tres van como diferencias con el anterior. `firme`: [metro, tipo de suelo]. */
+function calle(o) {
+  const n = o.eje.length / 2, X = new Float64Array(n), Z = new Float64Array(n), A = o.alto.slice(), W = o.ancho.slice(); let x = 0, z = 0; for (let i = 0; i < n; i++) { X[i] = (x += o.eje[i * 2]) / 100; Z[i] = (z += o.eje[i * 2 + 1]) / 100; } for (let i = 1; i < A.length; i++) A[i] += A[i - 1]; for (let i = 1; i < W.length; i++) W[i] += W[i - 1];
+  const b = (V, u) => { const i = Math.min(n - 4, Math.floor(u)), t = u - i, t2 = t * t, t3 = t2 * t; return ((1 - t) ** 3 * V[i] + (3 * t3 - 6 * t2 + 4) * V[i + 1] + (3 * t2 - 3 * t3 + 3 * t + 1) * V[i + 2] + t3 * V[i + 3]) / 6; }, m = n - 3, P = [], S = [0]; // la curva, muy fina, para medirla
+  for (let k = 0; k <= m * 24; k++) { const u = Math.min(m - 1e-9, k / 24); P.push([b(X, u), b(Z, u), u]); if (k) S.push(S[k - 1] + Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1])); }
+  const L = S.at(-1), N = Math.round(L / STEP), R = [], lee = (V, u) => { const K = V.length - 1, q = clamp(u / m * K, 0, K - 1e-9), i = Math.floor(q), t = q - i, g = j => V[clamp(j, 0, K)], a = g(i - 1), c = g(i), d = g(i + 1), e = g(i + 2); return .5 * (2 * c + (d - a) * t + (2 * a - 5 * c + 4 * d - e) * t * t + (3 * c - a - 3 * d + e) * t * t * t) / 100; };
+  for (let i = 0, k = 0; i < N; i++) { const s = L * i / N; while (S[k + 1] < s) k++; const f = (s - S[k]) / (S[k + 1] - S[k] || 1), u = P[k][2] + (P[k + 1][2] - P[k][2]) * f; R.push({ p: [b(X, u), lee(A, u), b(Z, u)], w: lee(W, u) }); }
+  return R;
+}
+
 export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
   const pts = [], bordes = [];
   let p = p0, yaw = yaw0, pz = 0;
   const fwd = y => [Math.sin(y), 0, Math.cos(y)], der = y => [-Math.cos(y), 0, Math.sin(y)];
-  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, vuela: 0, roll: 0, cv: 0, pz, ...o });
+  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, vuela: 0, roll: 0, cv: 0, w: 0, pz, ...o });
   layout.forEach(([k, a, b, c], idx) => {
     bordes.push(pts.length); pz = idx;
+    if (k === 'V') { const R = calle(b); for (const q of R) push(q.p, { w: q.w }); p = R.at(-1).p; return; }
     if (k === 'S' || k === 'R' || k === 'G' || k === 'L') {
       const o = (k === 'S' ? b : {}) || {}, dy = k === 'S' ? (o.dy || 0) : b, L = Math.max(3, a), R0 = layout[idx - 1], joroba = k === 'G' ? (2 * R0[2] / R0[1] - dy / L) * L / Math.PI : 0, n = Math.max(2, Math.round(L / STEP)), p0 = p, f = fwd(yaw);
       for (let i = 0; i < n; i++) {
@@ -85,8 +98,8 @@ export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
 }
 
 /** ¿Pasa otro tramo de la pista por donde iría un objeto? Ocupa de y0 a y1 en (x, z); s es el tramo al que pertenece. */
-export function estorba(tr, x, z, y0, y1, s, radio = (tr.half || HALF) + 2, margen = 46) {
-  const { pts, N, length } = tr, r2 = radio * radio; for (let i = 0; i < N; i += 2) { const q = pts[i], dx = q.p[0] - x, dz = q.p[2] - z; if (dx * dx + dz * dz > r2) continue; let d = Math.abs(q.s - s); if (!tr.abierta) d = Math.min(d, length - d); if (d > margen && y1 > q.p[1] - 2.6 && y0 < q.p[1] + 7) return true; } return false;
+export function estorba(tr, x, z, y0, y1, s, radio = tr.calle ? 0 : (tr.half || HALF) + 2, margen = 46) {
+  const { pts, N, length } = tr, r2 = radio * radio; for (let i = 0; i < N; i += 2) { const q = pts[i], dx = q.p[0] - x, dz = q.p[2] - z; if (dx * dx + dz * dz > (r2 || (q.w + .6) ** 2)) continue; let d = Math.abs(q.s - s); if (!tr.abierta) d = Math.min(d, length - d); if (d > margen && y1 > q.p[1] - 2.6 && y0 < q.p[1] + 7) return true; } return false;
 }
 
 export function buildTrack(layout = LAYOUT, y0 = 14) {
@@ -119,9 +132,10 @@ export function buildTrack(layout = LAYOUT, y0 = 14) {
   });
   // dónde se despega yendo a fondo (110 m/s), desde la cresta hasta caer: ahí el volante no manda, así que la trazada va recta
   for (let i = 1; i < N; i++) { const q = pts[i]; if (q.loop || q.vuela || q.gap || q.ku > -.0026 || Math.abs(q.kr) > .002) continue; const u = 110 / Math.hypot(1, q.t[1]); let y = q.p[1], vy = u * q.t[1]; for (let j = i; j < i + 160 && (abierta || j < N); j++) { const a = W(j), dt = a.len / u; if (a.loop) break; y += vy * dt; vy -= 25 * dt; a.vuela = 1; if (j > i + 6 && y <= W(j + 1).p[1]) { for (let k = 1; k < 6; k++) W(j + k).vuela = 1; break; } } }
-  const im = layout.findIndex(l => l[2] && l[2].meta), tr = { pts, length: s, N, layout, bordes, abierta, y0, half: layout[0][2]?.ancho || HALF, calle: !!layout[0][2]?.calle, frena: !!(layout[0][2]?.frena || layout[0][2]?.calle), // las calles son más estrechas que la pista de siempre
+  const im = layout.findIndex(l => l[2] && l[2].meta), tr = { pts, length: s, N, layout, bordes, abierta, y0, half: layout[0][0] === 'V' ? 6 : layout[0][2]?.ancho || HALF, calle: !!layout[0][2]?.calle, frena: !!(layout[0][2]?.frena || layout[0][2]?.calle), // las calles son más estrechas que la pista de siempre
     error: abierta ? 0 : Math.hypot(...sub(fin, [0, y0, 0])) };
-  tr.s0 = abierta ? 26 : 6; tr.meta = abierta ? pts[bordes[im]].s : s;
+  for (const q of pts) q.w ||= tr.half; pts.forEach((q, i) => { q.dw = (W(i + 1).w - W(i - 1).w) / (W(i - 1).len + q.len); }); // medio ancho en cada punto y lo que se abre o se cierra
+  tr.s0 = abierta ? 26 : 6; tr.meta = !abierta ? s : layout[im][0] === 'V' ? layout[im][2].meta : pts[bordes[im]].s;
   // controles: repartidos y nunca en un salto ni en el looping
   const fijos = layout[0][2]?.cps; if (fijos) { tr.cps = fijos.map(c => c[0]); tr.nombres = fijos.map(c => c[1]); return tr; } // controles puestos a mano, con nombre
   const n = Math.max(2, Math.min(4, Math.round((tr.meta - tr.s0) / 850))); tr.cps = [];
@@ -130,7 +144,7 @@ export function buildTrack(layout = LAYOUT, y0 = 14) {
   return tr;
 }
 
-const nuevo = () => ({ i: 0, k: 0, s: 0, p: [0, 0, 0], t: [0, 0, 1], up: [0, 1, 0], n: [0, 1, 0], r: [-1, 0, 0], d: 0, h: 0, kr: 0, ku: 0, tw: 0, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, roll: 0, cv: 0, dcv: 0 });
+const nuevo = () => ({ i: 0, k: 0, s: 0, p: [0, 0, 0], t: [0, 0, 1], up: [0, 1, 0], n: [0, 1, 0], r: [-1, 0, 0], d: 0, h: 0, kr: 0, ku: 0, tw: 0, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, roll: 0, cv: 0, dcv: 0, w: HALF, dw: 0 });
 // punto de la pista entre dos muestras; `o` permite reutilizar siempre el mismo objeto
 function marco(tr, i, k, o) {
   const { pts, N } = tr, a = pts[i], b = pts[i + 1 < N ? i + 1 : tr.abierta ? N - 1 : 0], L = a.len, k2 = k * k, k3 = k2 * k, h0 = 2 * k3 - 3 * k2 + 1, h1 = (k3 - 2 * k2 + k) * L, h2 = 3 * k2 - 2 * k3, h3 = (k3 - k2) * L, j = 1 - k;
@@ -140,7 +154,7 @@ function marco(tr, i, k, o) {
   x = a.up[0] * j + b.up[0] * k; y = a.up[1] * j + b.up[1] * k; z = a.up[2] * j + b.up[2] * k; const e = x * t[0] + y * t[1] + z * t[2]; x -= t[0] * e; y -= t[1] * e; z -= t[2] * e; l = 1 / (Math.sqrt(x * x + y * y + z * z) || 1); u[0] = x * l; u[1] = y * l; u[2] = z * l;
   r[0] = t[1] * u[2] - t[2] * u[1]; r[1] = t[2] * u[0] - t[0] * u[2]; r[2] = t[0] * u[1] - t[1] * u[0];
   const n = o.n; n[0] = u[0]; n[1] = u[1]; n[2] = u[2];
-  o.i = i; o.k = k; o.s = a.s + L * k; o.d = o.h = 0; o.kr = a.kr * j + b.kr * k; o.ku = a.ku * j + b.ku * k; o.tw = a.tw * j + b.tw * k; o.gap = a.gap; o.boost = a.boost; o.loop = a.loop; o.rampa = a.rampa; o.malla = a.malla; o.roll = a.roll; o.cv = a.cv * j + b.cv * k; o.dcv = a.dcv * j + b.dcv * k;
+  o.i = i; o.k = k; o.s = a.s + L * k; o.d = o.h = 0; o.kr = a.kr * j + b.kr * k; o.ku = a.ku * j + b.ku * k; o.tw = a.tw * j + b.tw * k; o.gap = a.gap; o.boost = a.boost; o.loop = a.loop; o.rampa = a.rampa; o.malla = a.malla; o.roll = a.roll; o.cv = a.cv * j + b.cv * k; o.dcv = a.dcv * j + b.dcv * k; o.w = a.w === b.w ? a.w ?? tr.half ?? HALF : a.w * j + b.w * k; o.dw = a.dw === b.dw ? a.dw || 0 : a.dw * j + b.dw * k;
   return o;
 }
 export function sampleAt(tr, s, o = nuevo()) {
