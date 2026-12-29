@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { HALF, sampleAt } from './track.js';
 import { rotulo, marco3 } from './pista3d.js';
-import { fantasma } from './coche-ligero.js';
+import { cocheLejos } from './coche-ligero.js';
 import { Masa, en, caja } from './masa.js';
 const cl = (x, a, b) => x < a ? a : x > b ? b : x, sv = (dt, k) => 1 - Math.exp(-dt * k), lerp = (a, b, k) => a + (b - a) * k;
 const COL = 7, PISTA = { vertexShader: 'attribute vec4 d;varying vec4 q;varying vec2 u;varying float nz;void main(){q=d;u=uv;vec4 p=modelViewMatrix*vec4(position,1.);nz=abs(dot(normalize(normalMatrix*normalize(normal)),normalize(p.xyz)));gl_Position=projectionMatrix*p;}',
@@ -23,7 +23,7 @@ export class Plano {
     const S = this.es = new THREE.Scene(); S.background = new THREE.Color(.004, .010, .022); this.cam = new THREE.PerspectiveCamera(44, 1, 2, 6000); this.az = .7; this.el = .86; this.zoom = 1; this.c = new THREE.Vector3(); this.m = new THREE.Vector3(); this.dist = 500; this.snap = true; this.radio = 200; this.sel = new THREE.Vector3(); this.t = { value: 0 }; this.reloj = 0;
     this.sue = new THREE.ShaderMaterial({ ...SUELO, uniforms: { ce: { value: new THREE.Vector2() } }, toneMapped: false }); const f = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), this.sue); f.frustumCulled = false; f.renderOrder = -2; S.add(f);
     this.mP = new THREE.ShaderMaterial({ ...PISTA, uniforms: { t: this.t }, side: THREE.DoubleSide, toneMapped: false }); this.mF = new THREE.ShaderMaterial({ ...FALDA, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }); this.mA = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
-    this.g = new THREE.Group(); S.add(this.g); this.car = fantasma(); this.car.color('#8cff2e'); this.car.root.visible = false; this.car.root.scale.setScalar(2.6); S.add(this.car.root); this.vuelta = null;
+    this.g = new THREE.Group(); S.add(this.g); this.car = cocheLejos(); this.car.color('#8cff2e'); this.car.root.visible = false; this.car.root.scale.setScalar(2.6); S.add(this.car.root); this.vuelta = null;
   }
   /** Rehace el dibujo. `de(i)` dice a qué pieza pertenece cada muestra; `sel` la elegida y `malas` las que chocan. */
   pon(tr, de, sel, malas = []) {

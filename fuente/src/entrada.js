@@ -53,7 +53,7 @@ export function lee(dt) {
     const pi = x => x < .06 ? 0 : Math.min(1, (x - .06) / .7), g = pi(m.gas), f = pi(m.freno); if (tactil && (g || f || a > Z)) gas = 0; gas = Math.max(gas, g); fr = Math.max(fr, f);
     const A = antes[p.index] ||= {}; for (const [b, s] of SUC) { const v = m[b] > .5; if (v && !A[b]) cola.push(s); A[b] = v; }
     // cruceta y palanca para los menús, con repetición al mantener
-    const d = { arriba: m.arriba || m.y < -.6, abajo: m.abajo || m.y > .6, izq: m.izq || m.x < -.6, der: m.der || m.x > .6 }; for (const k of DIR) { if (!d[k]) { rep[k] = 0; continue; } const r = rep[k] || 0; if (!r) { cola.push(k); rep[k] = .42; } else if ((rep[k] = r - dt) <= 0) { cola.push(k); rep[k] = .11; } }
+    const d = { arriba: m.arriba || m.y < -.6, abajo: m.abajo || m.y > .6, izq: m.izq || m.x < -.6, der: m.der || m.x > .6 }; for (const k of DIR) { if (!d[k]) { rep[k] = 0; continue; } const r = rep[k] || 0; if (!r) { cola.push(k); rep[k] = .42; } else if ((rep[k] = r - Math.min(dt, .04)) <= 0) { /* un tirón de la imagen no cuenta como dejarla pulsada */ cola.push(k); rep[k] = .11; } }
   }
   ent.steer = cl(st, -1, 1); ent.gas = cl(gas, 0, 1); ent.brake = cl(fr, 0, 1); ent.digital = dig; return cola.length ? cola.splice(0) : NADA;
 }

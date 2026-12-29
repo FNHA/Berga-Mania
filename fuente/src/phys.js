@@ -14,6 +14,7 @@ export const P = {
   aire1: .4, aire2: .2, aireV: .03,             // en el aire: freno del giro y de la velocidad
 };
 const clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, k) => a + (b - a) * k;
+export const FUERA = 1; // segundos desde el golpe contra el suelo hasta volver a la pista
 const RUEDAS = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // [izquierda+, delante+]
 const ESQ = [[1.02, 2.12], [-1.02, 2.12], [1.02, -2.0], [-1.02, -2.0]];
 const L0 = P.hc + G / (4 * P.k + 1);            // largo de la suspensión extendida (aprox.: en reposo queda a hc)
@@ -24,7 +25,7 @@ export function newCar(tr, s = tr.s0 ?? 6, v = 0) {
     i: 0, s, d: 0, h: 0, n: [0, 1, 0], vel: 0, t: 0, done: false, vuelta: 0,
     comp: [.06, .06, .06, .06], toca: [1, 1, 1, 1], carga: [7.5, 7.5, 7.5, 7.5], suelo: 4, air: false, airT: 0,
     e: nuevoEstado(), st: 0, gas: 0, brake: 0, delta: 0, beta: 0, giro: 0, dr: 0, drOn: 0, patina: [0, 0], amax: 45, frenoD: 0, aireG: 0,
-    boostT: 0, hit: 0, raspa: 0, raspaLado: 0, landed: 0, fell: 0, fuera: 0, volcado: 0, parado: 0, marcha: 1, rpm: .2, cambio: 0, nc: 0,
+    boostT: 0, hit: 0, raspa: 0, raspaLado: 0, landed: 0, fell: 0, ido: 0, idoG: 0, tierra: 0, moja: 0, chof: 0, pTierra: [0, 0, 0], fuera: 0, volcado: 0, parado: 0, marcha: 1, rpm: .2, cambio: 0, nc: 0,
     seguro: { s, v: 30 }, segT: 0, q2: null, T: hueco(), W: hueco(),
   };
   coloca(tr, c, s, 0, v); return c;
@@ -33,7 +34,7 @@ export function coloca(tr, c, s, d, v) {
   const q = sampleAt(tr, s);
   for (let i = 0; i < 3; i++) { c.p[i] = q.p[i] + q.r[i] * d + q.up[i] * P.hc; c.v[i] = q.t[i] * v; c.w[i] = 0; }
   c.f = q.t.slice(); c.u = q.up.slice(); c.l = cross(c.u, c.f); c.q = quat(c.l, c.u, c.f);
-  c.i = q.i; c.s = s; c.d = d; c.n = q.up.slice(); c.np = null; c.suelo = 4; c.air = false; c.airT = 0; c.dr = c.drOn = 0; c.boostT = 0; c.st = 0; c.vel = v; c.fuera = c.volcado = c.parado = 0;
+  c.i = q.i; c.s = s; c.d = d; c.n = q.up.slice(); c.np = null; c.suelo = 4; c.air = false; c.airT = 0; c.dr = c.drOn = 0; c.boostT = 0; c.st = 0; c.vel = v; c.fuera = c.volcado = c.parado = c.ido = c.idoG = c.moja = 0;
   c.comp = [.06, .06, .06, .06]; c.sTot = c.sTot ?? s; c.q2 = q; c.aireG = 0;
   c.e = nuevoEstado(); for (const m of [2, 3, 4, 5]) if (v * E.rel[m - 1] > E.sube[m - 1] * E.rpm) c.e.marcha = m; c.e.rpm = v * E.rel[c.e.marcha]; c.marcha = c.e.marcha; c.cambio = 0;
 }
@@ -75,7 +76,7 @@ const inclina = (x, a, b) => x < a ? 0 : x > b ? 1 : 1 - Math.cos((x - a) / (b -
 let HALF = ANCHO; const pt = [0, 0, 0]; // medio ancho de la pista en uso
 export function step(tr, c, inp, dt = DT) {
   if (c.done) return; HALF = tr.half || ANCHO;
-  c.t += dt; c.hit = 0; c.landed = 0; c.raspa = Math.max(0, c.raspa - dt * 8);
+  c.t += dt; c.hit = 0; c.landed = 0; c.tierra = 0; c.chof = 0; c.raspa = Math.max(0, c.raspa - dt * 8);
   // --- volante
   const obj = clamp(+inp.steer || 0, -1, 1), vr0 = E.volante * dt; c.st += clamp(obj - c.st, -vr0, vr0); // de recto a fondo en 0,05 s, y lo mismo al soltar
   c.gas = inp.gas; c.brake = inp.brake;
@@ -128,12 +129,13 @@ export function step(tr, c, inp, dt = DT) {
   if (!c.air) c.airT = 0;
   if (dot(c.u, n) < .75 || c.air) carroceria(tr, c, dt);
   muros(tr, c, T, dt);
+  if (tr.suelo && (c.ido || T.h < -1 || Math.abs(T.d) > HALF + .8)) terreno(tr, c, dt);
   // --- mover
   const wm = Math.hypot(c.w[0], c.w[1], c.w[2]); if (wm > 9) for (let i = 0; i < 3; i++) c.w[i] *= 9 / wm;
   for (let i = 0; i < 3; i++) c.p[i] += c.v[i] * dt;
   giraQ(c, c.w[0] * dt, c.w[1] * dt, c.w[2] * dt);
   vigila(tr, c, inp, T, dt);
-  const meta = tr.meta ?? tr.length; if (c.sTot >= meta) { c.done = true; c.t -= (c.sTot - meta) / Math.max(5, dot(c.v, T.t)); }
+  const meta = tr.meta ?? tr.length; if (c.sTot >= meta && !c.ido && dentro(c)) { c.done = true; c.t -= Math.min(dt, (c.sTot - meta) / Math.max(5, dot(c.v, T.t))); }
 }
 
 const par2 = (c, n, wr) => { c.w[0] -= n[0] * wr; c.w[1] -= n[1] * wr; c.w[2] -= n[2] * wr; };
@@ -197,12 +199,33 @@ function muros(tr, c, T, dt) {
   }
 }
 
+/** ¿Pasa el coche por dentro de la pista? Los controles y la meta solo cuentan así: volando por fuera, no. */
+export const dentro = c => Math.abs(c.d) < HALF + 1 && c.h > -2;
+
+/** Fuera de la pista el coche choca con el terreno y da tumbos; en el agua se frena y se hunde. Solo en el juego (`tr.suelo`), no al calcular tiempos. */
+function terreno(tr, c, dt) {
+  for (const [x, z] of ESQ) for (const y of [-.40, .50]) {
+    const r = punto(c, x * .92, y, z * .95), X = c.p[0] + r[0], Y = c.p[1] + r[1], Z = c.p[2] + r[2], y0 = tr.suelo(X, Z); if (Y >= y0) continue;
+    const m = norm([tr.suelo(X - 1, Z) - tr.suelo(X + 1, Z), 2, tr.suelo(X, Z - 1) - tr.suelo(X, Z + 1)]), vn = velEn(c, r, m), sale = Math.min(3, (y0 - Y) * 8); if (vn >= sale) continue;
+    if (-vn > c.tierra) { c.tierra = -vn; c.pTierra[0] = X; c.pTierra[1] = y0; c.pTierra[2] = Z; }
+    const j = (sale - vn * (vn < -3 ? 1.32 : 1)) / masaInv(c, r, m); impulso(c, r, m[0] * j, m[1] * j, m[2] * j, .5);
+    const a = dot(c.v, m), vt = [c.v[0] - m[0] * a, c.v[1] - m[1] * a, c.v[2] - m[2] * a], l = Math.hypot(...vt) || 1, k = -Math.min(.55 * j, l * .3) / l; impulso(c, r, vt[0] * k, vt[1] * k, vt[2] * k, .5);
+  }
+  if (tr.agua !== undefined && c.p[1] < tr.agua + .4) {
+    const hondo = Math.min(1, (tr.agua + .4 - c.p[1]) / .8), k = 1 - Math.min(1, 3.4 * hondo * dt); if (!c.moja) { c.moja = 1; c.v[1] *= .15; c.chof = Math.max(5, Math.hypot(...c.v) * .3); c.pTierra = [c.p[0], tr.agua, c.p[2]]; }
+    for (let i = 0; i < 3; i++) { c.v[i] *= k; c.w[i] *= k; } c.v[1] += 31 * hondo * dt;
+  }
+}
+
 function vigila(tr, c, inp, T, dt) {
   if (c.suelo === 4 && !T.loop && !T.gap && !T.rampa && Math.abs(c.d) < HALF - 1.5 && c.v[0] * T.t[0] + c.v[1] * T.t[1] + c.v[2] * T.t[2] > 12) { c.segT += dt; if (c.segT > .25) { c.segT = 0; c.seguro = { s: c.s, v: c.vel }; } }
-  c.fuera = T.h < -4 || Math.abs(T.d) > HALF + 9 || c.p[1] < -4.3 ? c.fuera + dt : 0;
+  if (tr.suelo) { // en el juego se cae de verdad: vuelve al poco de dar contra el suelo
+    const ido = T.h < -1.6 || Math.abs(T.d) > HALF + 9 || Math.abs(T.d) > HALF + .8 && T.h < -.4; if (!ido && c.suelo) c.ido = c.idoG = 0; else if (ido || c.ido) { c.ido += dt; if (c.idoG || c.tierra || c.moja) c.idoG += dt; }
+    if (c.idoG > FUERA || c.ido > 3.4) return respawn(tr, c);
+  } else c.fuera = T.h < -4 || Math.abs(T.d) > HALF + 9 || c.p[1] < -4.3 ? c.fuera + dt : 0;
   c.volcado = !c.air && c.suelo < 3 || dot(c.u, T.n) < .2 && T.h < 1.6 ? c.volcado + dt : 0;
   c.parado = c.vel < 2.5 && c.t > 1.5 && inp.gas > .3 && !c.air ? c.parado + dt : 0; // solo para avisar: de un muro se sale dando marcha atrás
-  if (c.fuera > .3 || c.volcado > 1.3 || c.airT > 4.5) respawn(tr, c); // fuera de la pista o volcado: vuelve al último sitio seguro
+  if (c.fuera > .3 || c.volcado > 1.3 && !c.ido || c.airT > 5) respawn(tr, c); // fuera de la pista o volcado: vuelve al último sitio seguro
 }
 export function respawn(tr, c) {
   const s = Math.max(6, c.seguro.s - 45), i0 = sampleAt(tr, s).i; let v = clamp(c.seguro.v * .8, 25, 62);

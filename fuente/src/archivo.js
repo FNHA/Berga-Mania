@@ -19,7 +19,11 @@ export function leeRecord(f, conSombra = true) { const r = lee(f, null); if (!r 
 export function ponRecord(f, r) {
   const o = { t: r.t, name: r.name, cp: r.cp, cuando: Date.now(), g: empaca(r.ghost) }; for (let k = 0; k < 6; k++) { if (pon(f, o)) return true; if (!olvidaViejo(f)) break; } return pon(f, { ...o, g: '' }); // sin sitio: antes se olvidan los mapas al azar más viejos
 }
-export const borraRecord = f => quita(f);
+export const borraRecord = f => { quita(f); olvidaMarcas(f); };
+// las marcas: el mejor tiempo de cada piloto en cada circuito, los seis mejores
+const MARCAS = 'ca.marcas', olvidaMarcas = f => { const m = lee(MARCAS, null); if (m && m[f]) { delete m[f]; pon(MARCAS, m); } };
+export const marcas = f => { const L = lee(MARCAS, {})?.[f]; return Array.isArray(L) ? L.filter(x => Array.isArray(x) && x[1] > 0) : []; };
+export function apuntaMarca(f, nombre, t) { const m = lee(MARCAS, {}) || {}, L = marcas(f), i = L.findIndex(x => x[0] === nombre); if (i >= 0) { if (L[i][1] <= t) return; L.splice(i, 1); } L.push([nombre, t, Date.now()]); L.sort((a, b) => a[1] - b[1]); m[f] = L.slice(0, 6); pon(MARCAS, m); }
 
 // ---------- mapas ----------
 export const mapas = () => { const l = lee('ca.mapas', []); return Array.isArray(l) ? l.filter(m => m && m.id && Array.isArray(m.layout) && m.casa?.t > 0) : []; };
@@ -29,11 +33,11 @@ const nuevoId = () => Date.now().toString(36) + Math.floor(Math.random() * 1296)
 export function guardaMapa(m, como) {
   const l = mapas(), i = l.findIndex(x => m.id ? x.id === m.id : firma(x.layout) === firma(m.layout)), v = i >= 0 ? l[i] : null, c = m.casa;
   const o = { id: v?.id || m.id || nuevoId(), nombre: m.nombre, tema: m.tema, semilla: m.semilla || 1, layout: m.layout, y0: m.y0, plan: m.plan, ...(m.piezas ? { piezas: m.piezas } : {}), casa: { v: 2, t: c.t, cp: c.cp, f: c.f, k: c.k, ...(c.humano ? { humano: 1 } : {}) }, como: v && v.como !== 'azar' && como === 'azar' ? v.como : como, cuando: Date.now() };
-  if (v) l.splice(i, 1); l.unshift(o); const az = l.filter(x => x.como === 'azar'); for (const x of az.slice(AZAR)) { l.splice(l.indexOf(x), 1); quita(firma(x.layout)); }
-  for (let k = 0; k < 6; k++) { if (pon('ca.mapas', l)) return o.id; const x = l.filter(x => x.como === 'azar' && x !== o).pop(); if (!x) return null; l.splice(l.indexOf(x), 1); quita(firma(x.layout)); } return null;
+  if (v) l.splice(i, 1); l.unshift(o); const az = l.filter(x => x.como === 'azar'); for (const x of az.slice(AZAR)) { l.splice(l.indexOf(x), 1); borraRecord(firma(x.layout)); }
+  for (let k = 0; k < 6; k++) { if (pon('ca.mapas', l)) return o.id; const x = l.filter(x => x.como === 'azar' && x !== o).pop(); if (!x) return null; l.splice(l.indexOf(x), 1); borraRecord(firma(x.layout)); } return null;
 }
-export function borraMapa(id) { const l = mapas(), m = l.find(x => x.id === id); if (!m) return; quita(firma(m.layout)); pon('ca.mapas', l.filter(x => x !== m)); }
-function olvidaViejo(menos) { const l = mapas(), x = l.filter(m => m.como === 'azar' && firma(m.layout) !== menos).pop(); if (!x) return false; quita(firma(x.layout)); pon('ca.mapas', l.filter(m => m !== x)); return true; }
+export function borraMapa(id) { const l = mapas(), m = l.find(x => x.id === id); if (!m) return; borraRecord(firma(m.layout)); pon('ca.mapas', l.filter(x => x !== m)); }
+function olvidaViejo(menos) { const l = mapas(), x = l.filter(m => m.como === 'azar' && firma(m.layout) !== menos).pop(); if (!x) return false; borraRecord(firma(x.layout)); pon('ca.mapas', l.filter(m => m !== x)); return true; }
 export const borrador = o => o === undefined ? lee('ca.borrador', null) : o ? pon('ca.borrador', o) : quita('ca.borrador');
 
 // ---------- mapas por enlace ----------

@@ -16,7 +16,7 @@ export const TEMAS = {
     nombre: 'Costa', sol: [.35, .68, -.48], luz: [2.05, 1.80, 1.38], alto: [.30, .45, .68], bajo: [.42, .39, .30],
     cenit: [.014, .15, .55], medio: [.075, .42, .94], horiz: [.62, .86, .98], halo: [1, .90, .66], nubes: [.44, [1.08, 1.07, 1.05], [.60, .70, .84]], monteC: [.36, .54, .66], monte: .055,
     niebla: [.60, .82, .95], nieblaSol: [1.05, 1.0, .84], nieblaK: .00042, expo: .92,
-    suelo: [0xf0dcae, 0xe2c48a, 0x5e9a48], borde: ['#ff5a3c', '#fffaf0'], chapa: ['#f7f7f2', '#0f8fb8', '#ff7a4a'], neon: [0x20e6ff, 0x3a7bff, 0xff5fa8, 0xffc83a], arco: 0xff5fa8, asfalto: '#6e7076', polvo: [.95, .86, .68], amplitud: 8, agua: -3.4,
+    suelo: [0xf0dcae, 0xe2c48a, 0x5e9a48], borde: ['#ff5a3c', '#fffaf0'], chapa: ['#f7f7f2', '#0f8fb8', '#ff7a4a'], neon: [0x20e6ff, 0x3a7bff, 0xff5fa8, 0xffc83a], arco: 0xff5fa8, asfalto: '#6e7076', polvo: [.95, .86, .68], amplitud: 8, agua: 0,
   },
   noche: {
     nombre: 'Noche', sol: [-.42, .52, -.60], luz: [.52, .68, 1.20], alto: [.18, .22, .46], bajo: [.12, .09, .17],
