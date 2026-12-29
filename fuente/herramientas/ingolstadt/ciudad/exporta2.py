@@ -81,7 +81,7 @@ random.seed(11); O['coches']=[[*P(s,d),round(rumbo(s)+radians(g)+(pi if random.r
 O['farolas']=[[*P(s,d),round(rumbo(s),3),t,1 if d>0 else -1] for s,d,t in D.FAROLAS]; O['semaforos']=[[*P(s,d),round(rumbo(s),3),k] for s,d,k in D.SEMAFOROS]; O['rotulos']=[[*P(s,k*(float(ancho(s))+.75)),round(rumbo(s),3),n] for s,n,k in D.ROTULOS]
 # torres: (x, y, lado, giro, alto, tejado, alto del tejado, pared, color del tejado, detalle)
 TOR=[(234.4,-152.5,3.1,0,12.6,'esquina',3,'#e6cf9a','#4a5254',''),(678.0,118.6,13.2,-.53,30,'corte',12.6,'#f5f2ea','#a4573c','castillo'),(649.2,121.5,7.4,.02,24,'aguja',13.5,'#f5f2ea','#a4573c','castillo'),(637,171,8,.25,21,'aguja',12.5,'#f5f2ea','#a4573c','castillo'),(663,176.3,12.4,.25,20,'aguja',10,'#f5f2ea','#9c5338',''),(655.5,191.8,6.6,.3,13,'redonda',4,'#f5f2ea','#a4573c',''),(563.5,203,6.8,.3,9,'redonda',5,'#f3efe4','#a4573c',''),
- (170.6,-4.2,7.8,-.12,40,'pfeif',22,'#efe9dc','#7fa596',''),(200,22,7,.1,34,'aguja',27,'#e8c9b4','#6f9a8a',''),(173.2,141,6.2,.17,20.5,'linterna',9,'#e8b53c','#7a8f88',''),(-138,-199,8.8,-.62,19.5,'escalones',7,'#f2f1ec','#a35c42','arco'),(-211.6,-119.2,11,-.52,11.5,'campana',7.5,'#efd596','#74463a','')]
+ (175.1,-2.4,7.8,-.12,40,'pfeif',22,'#efe9dc','#7fa596',''),(200,22,7,.1,34,'aguja',27,'#e8c9b4','#6f9a8a',''),(173.2,141,6.2,.17,20.5,'linterna',9,'#e8b53c','#7a8f88',''),(-138,-199,8.8,-.62,19.5,'escalones',7,'#f2f1ec','#a35c42','arco'),(-211.6,-119.2,11,-.52,11.5,'campana',7.5,'#efd596','#74463a','')]
 O['torres']=[[*[round(v,2) for v in G(x,y)],l,round(-a,3),h,t,ht,c,ct,ex] for x,y,l,a,h,t,ht,c,ct,ex in TOR]
 O['tren']=[[*G(*[float(v) for v in mundo(s,d)])] for s,d in ((777.8,60),(777.8,-60),(784,60),(784,-60),(791,60),(791,-60))]
 O['fuentes']=[[*G(202,-59),0],[*G(538.5,162),1]]
