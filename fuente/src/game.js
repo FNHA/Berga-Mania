@@ -35,7 +35,7 @@ const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; 
 const fmt = t => t == null ? '--.---' : t.toFixed(3), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), dif = d => (Math.abs(d) < .0005 ? '±' : d < 0 ? '−' : '+') + Math.abs(d).toFixed(3);
 const cfg = Object.assign({ names: ['Jugador 1', 'Jugador 2'], fuel: 120, maps: 3, modo: 'azar', tema: 'todos', circ: 0, quality: 'auto', music: true, sombra: 'todos', sv: 0, giro: 'maxima', pil: {}, vm: 2, ve: 2, borde: 0, fps: 0, pide: {}, resto: 'sorpresa', ritmo: 'sorpresa', mapita: 0, copa: 0, fav: [], sel: [] }, load('ca.cfg', {}));
 // el volante: [nombre, recorrido de la palanca con el que ya va a tope, lo deprisa que cierra la cruceta al mantenerla]. El coche da lo mismo con todos
-const GIRO = { normal: ['Normal', .8, 4], alta: ['Alta', .6, 6], maxima: ['Máxima', .45, 9] }; let subeCruz = 9, cruz = 0, cruzD = 0;
+const GIRO = { normal: ['Normal', .87, 3.7], alta: ['Alta', .6, 6], maxima: ['Máxima', .45, 9] }; let subeCruz = 9, cruz = 0, cruzD = 0;
 /** Lo que se pide al volante. Con la palanca, `curva`. Con cruceta o teclas, un toque gira como el coche de referencia y, si se mantiene, va cerrando más. */
 function volante(dt) { const v = C ? C.vel : 0, d = ent.digital ? Math.sign(ent.steer) : 0; cruz = d && d === cruzD ? cruz + dt : 0; cruzD = d; return d ? d * cruceta(v, cruz, subeCruz) : curva(ent.steer, v); }
 if (!(cfg.sv >= 2)) cfg.sombra = 'todos'; // quien ya había jugado también estrena las sombras de todos
