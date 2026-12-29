@@ -6,8 +6,18 @@ const C = () => ({ value: new THREE.Color() });
 export const U = {
   uSol: { value: new THREE.Vector3(0, 1, 0) }, uLuz: C(), uAlto: C(), uBajo: C(), uNiebla: C(), uNieblaSol: C(), uNieblaK: { value: .001 }, uCenit: C(), uHoriz: C(),
   uSombra: { value: null }, uMSombra: { value: new THREE.Matrix4() }, uTexel: { value: 1 / 2048 }, uSombraK: { value: 0 },
-  uCoche: { value: null }, uMCoche: { value: new THREE.Matrix4() }, uCocheN: { value: 0 }, uMSuelo: { value: new THREE.Matrix4() }, uObra: { value: 1e9 }, uT: { value: 0 }, uFaro: { value: 0 }, uCielo: { value: null }, uCieloK: { value: 1 }, uPiso: C(), uTaps: { value: 1 }, uNorte: { value: new THREE.Vector3(0, 1, 0) },
+  uCoche: { value: null }, uMCoche: { value: new THREE.Matrix4() }, uCocheN: { value: 0 }, uMSuelo: { value: new THREE.Matrix4() }, uObra: { value: 1e9 }, uT: { value: 0 }, uFaro: { value: 0 }, uCielo: { value: null }, uCieloK: { value: 1 }, uPiso: C(), uTaps: { value: 1 }, uNorte: { value: new THREE.Vector3(0, 1, 0) }, uNub: { value: null }, uNubK: { value: 0 }, uSolC: { value: 1 },
 };
+
+// ---------- sombras de nubes: una manchita de ruido que se repite cada 1.100 m y se mueve con el viento. Se lee por vértice, así no cuesta casi nada ----------
+const NL = 128, NUB = (() => { // ruido que casa consigo mismo por los bordes
+  const h = (x, y, n) => { x = ((x % n) + n) % n; y = ((y % n) + n) % n; const s = Math.sin(x * 127.1 + y * 311.7 + n * 7.3) * 43758.5453; return s - Math.floor(s); }, A = new Float32Array(NL * NL); let mi = 9, ma = -9;
+  for (let j = 0; j < NL; j++) for (let i = 0; i < NL; i++) { let v = 0, a = .55; for (let n = 4; n <= 32; n *= 2) { const x = i / NL * n, y = j / NL * n, X = Math.floor(x), Y = Math.floor(y), f = x - X, g = y - Y, u = f * f * (3 - 2 * f), w = g * g * (3 - 2 * g); v += a * ((h(X, Y, n) * (1 - u) + h(X + 1, Y, n) * u) * (1 - w) + (h(X, Y + 1, n) * (1 - u) + h(X + 1, Y + 1, n) * u) * w); a *= .5; } A[j * NL + i] = v; mi = Math.min(mi, v); ma = Math.max(ma, v); }
+  for (let i = 0; i < A.length; i++) { const x = Math.min(1, Math.max(0, ((A[i] - mi) / (ma - mi) - .42) / .22)); A[i] = x * x * (3 - 2 * x); } return A; })();
+{ const d = new Uint8Array(NL * NL * 4); for (let i = 0; i < NUB.length; i++) d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = d[i * 4 + 3] = Math.round(NUB[i] * 255); const t = U.uNub.value = new THREE.DataTexture(d, NL, NL); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; }
+const VIENTO = [.0052, .0021], ESC = 1 / 1100;
+/** Cuánto sol llega a un punto con las nubes de ahora: la misma cuenta que hace la tarjeta, para el coche. */
+export function solEn(x, z) { const u = (x * ESC + U.uT.value * VIENTO[0]) * NL - .5, v = (z * ESC + U.uT.value * VIENTO[1]) * NL - .5, i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, L = (a, b) => NUB[(((b % NL) + NL) % NL) * NL + (((a % NL) + NL) % NL)]; return 1 - U.uNubK.value * (1 - ((L(i, j) * (1 - f) + L(i + 1, j) * f) * (1 - g) + (L(i, j + 1) * (1 - f) + L(i + 1, j + 1) * f) * g)); }
 export const RUIDO = `
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
@@ -19,8 +29,8 @@ float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<6;i++){v+=a*nz(p);p=mat2(1.6,1.2
  * mapaMundo (escala del dibujo en metros), transparente, doble, agua.
  */
 export function materia(o = {}) {
-  const D = {}, u = { ...U, uColor: { value: new THREE.Color(o.color ?? 0xffffff) } };
-  if (o.map) { D.MAPA = 1; u.uMap = { value: o.map }; } if (o.mapaMundo) D.MUNDO = o.mapaMundo.toFixed(5);
+  const D = {}, u = { ...U, ...o.uni, uColor: { value: new THREE.Color(o.color ?? 0xffffff) } };
+  if (o.agua) u.uOlas = { value: olas() }; if (o.map) { D.MAPA = 1; u.uMap = { value: o.map }; } if (o.mapaMundo) D.MUNDO = o.mapaMundo.toFixed(5);
   if (o.brillo) { D.BRILLO = 1; u.uBrillo = { value: new THREE.Vector3(...o.brillo) }; } if (o.emite) { D.EMITE = 1; u.uEmite = { value: o.emite }; }
   for (const [k, n] of [['plano', 'PLANO'], ['col', 'COLOR'], ['obra', 'OBRA'], ['coche', 'COCHE'], ['sinSombra', 'SINSOMBRA'], ['agua', 'AGUA'], ['solo', 'SOLO'], ['suave', 'SUAVE']]) if (o[k]) D[n] = 1;
   if (o.viento !== undefined) D.VIENTO = o.viento.toFixed(3); if (o.mueve) { D.MUEVE = 1; u.uMueve = o.mueve; }
@@ -32,7 +42,7 @@ export function materia(o = {}) {
     #ifdef OBRA
     attribute vec4 obra;uniform highp float uObra;
     #endif
-    uniform mat4 uMSombra,uMCoche,uMSuelo;uniform float uT;
+    uniform mat4 uMSombra,uMCoche,uMSuelo;uniform float uT,uNubK;uniform sampler2D uNub;varying float vNu;
     #ifdef MUEVE
     uniform vec2 uMueve;
     #endif
@@ -60,6 +70,11 @@ export function materia(o = {}) {
       {float k=clamp((uObra-obra.w)/70.,0.,1.),e=1.-pow(1.-k,3.),a=(1.-e)*.9;vec3 q=p-obra.xyz;q.xz=mat2(cos(a),-sin(a),sin(a),cos(a))*q.xz;p=obra.xyz+q*mix(.55,1.,e);p.y+=(1.-e)*34.-sin(k*3.1416)*1.2*step(.6,k);if(k<=0.)p=vec3(0.,-9999.,0.);}
       #endif
       vW=p;vN=n;vC=c;vU=uv;
+      #if !defined(SOLO)&&!defined(SINSOMBRA)
+      vNu=1.;if(uNubK>0.)vNu=1.-uNubK*(1.-texture2D(uNub,p.xz*${ESC.toFixed(7)}+uT*vec2(${VIENTO})).r)/(1.+distance(cameraPosition.xz,p.xz)*.0011);
+      #else
+      vNu=1.;
+      #endif
       #ifdef MUEVE
       vU+=uMueve*uT;
       #endif
@@ -75,6 +90,9 @@ export function materia(o = {}) {
     #ifdef MAPA
     uniform sampler2D uMap;
     #endif
+    #ifdef AGUA
+    uniform sampler2D uOlas;
+    #endif
     #ifdef BRILLO
     uniform vec3 uBrillo;
     #endif
@@ -84,8 +102,9 @@ export function materia(o = {}) {
     #ifdef COCHE
     uniform sampler2D uCoche;uniform float uCocheN,uFaro;varying vec3 vK,vJ;
     #endif
-    varying vec3 vW,vN,vC,vS;varying vec2 vU;
-    ${o.agua || o.suelo ? RUIDO : 'float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}'}
+    varying vec3 vW,vN,vC,vS;varying vec2 vU;varying float vNu;
+    ${o.dec || ''}
+    ${o.suelo ? RUIDO : 'float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}'}
     vec3 cieloDe(vec3 d){float h=max(d.y,0.);vec3 c=mix(uHoriz,uCenit,1.-exp(-h*3.2));return c+uNieblaSol*pow(max(dot(d,uSol),0.),24.)*.5;}
     float sombra(){
       #ifdef SINSOMBRA
@@ -93,7 +112,7 @@ export function materia(o = {}) {
       #else
       if(uSombraK<=0.||vS.x<0.||vS.x>1.||vS.y<0.||vS.y>1.||vS.z>1.)return 1.;
       float z=vS.z-.0004;
-      float s;if(uTaps>.5){float a=h21(gl_FragCoord.xy)*6.283;vec2 r=vec2(cos(a),sin(a))*uTexel*1.15,q=vec2(-r.y,r.x);
+      float s;if(uTaps>.5){float a=h21(gl_FragCoord.xy)*2.-1.;vec2 r=vec2(1.-abs(a)*.41,a)*uTexel*1.15,q=vec2(-r.y,r.x);
       s=(texture(uSombra,vec3(vS.xy+r,z))+texture(uSombra,vec3(vS.xy-r,z))+texture(uSombra,vec3(vS.xy+q,z))+texture(uSombra,vec3(vS.xy-q,z)))*.25;}else s=texture(uSombra,vec3(vS.xy,z));
       return mix(1.,s,uSombraK);
       #endif
@@ -120,9 +139,9 @@ export function materia(o = {}) {
       vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;
       #endif
       #ifdef AGUA
-      {vec2 q=vW.xz*.05;float e=.35;float n0=fbm(q+uT*.06),nx=fbm(q+vec2(e,0.)+uT*.06),ny=fbm(q+vec2(0.,e)+uT*.06);float l=1./(1.+dist*.004);N=normalize(vec3((n0-nx)*2.2*l,1.,(n0-ny)*2.2*l));}
+      {vec2 q=vW.xz;vec2 o=(texture2D(uOlas,q*.021+uT*vec2(.011,.017)).rg+texture2D(uOlas,q.yx*.0077-uT*vec2(.007,.004)).rg+texture2D(uOlas,q*.083+uT*vec2(-.03,.02)).rg*.6-1.3);float l=1./(1.+dist*.0035);N=normalize(vec3(o.x*.55*l,1.,o.y*.55*l));}
       #endif
-      float nl=dot(N,uSol),s=nl>0.?sombra():0.;
+      float nl=dot(N,uSol),s=nl>0.?sombra()*vNu:0.;
       #ifdef SUAVE
       nl=nl*.6+.4;
       #endif
@@ -146,14 +165,15 @@ export function materia(o = {}) {
       #ifdef MAPA
       bl*=.4+1.2*tx.g;
       #endif
-      c+=uLuz*pow(nh,uBrillo.x)*bl*s*max(nl,0.);float f=pow(1.-max(dot(N,V),0.),5.)*uBrillo.z;c=mix(c,cieloDe(reflect(-V,N)),min(f,.92));}
+      if(s>0.&&nh>.8)c+=uLuz*pow(nh,uBrillo.x)*bl*s*max(nl,0.);float f=1.-max(dot(N,V),0.),f2=f*f;f*=f2*f2*uBrillo.z;if(f>.012)c=mix(c,cieloDe(reflect(-V,N)),min(f,.92));}
       #endif
       #ifdef EMITE
       c+=b.rgb*uEmite;
       #endif
+      ${o.luz || ''}
       #endif
       #ifndef SINNIEBLA
-      float ni=1.-exp(-pow(dist*uNieblaK,1.35));float so=pow(max(dot(-V,uSol),0.),6.);c=mix(c,mix(uNiebla,uNieblaSol,so*.75),ni);
+      float ni=1.-exp(-pow(dist*uNieblaK,1.35));float so=max(dot(-V,uSol),0.);so*=so;so*=so*so;c=mix(c,mix(uNiebla,uNieblaSol,so*.75),ni);
       #endif
       gl_FragColor=vec4(c,b.a);
       #include <tonemapping_fragment>
@@ -170,6 +190,13 @@ export function filtro(a, renderer) {
 
 export function lienzo(w, h, f, { srgb = true, rep = true, aniso = 8 } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d', { willReadFrequently: false }), w, h); const t = new THREE.CanvasTexture(c); if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.userData.tope = aniso; t.anisotropy = Math.min(aniso, CAL.aniso); if (aniso > 1) { CAL.tex.add(t); t.addEventListener('dispose', () => CAL.tex.delete(t)); } return t;
+}
+
+// inclinación del agua en cada punto, dibujada una vez: suma de ondas que casan por los bordes
+let OL = null; function olas() {
+  if (OL) return OL; const n = 256, d = new Uint8Array(n * n * 4), W = []; let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 34; i++) { const k = 2 + Math.floor(r() * r() * 22), a = (r() - .5) * 2.6 + .6; const x = Math.round(Math.cos(a) * k), y = Math.round(Math.sin(a) * k); if (x || y) W.push([x, y, r() * 6.283, 1 / Math.sqrt(Math.hypot(x, y))]); }
+  const X = new Float32Array(n * n), Y = new Float32Array(n * n); let m = 0; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let a = 0, b = 0; for (const [x, y, f, h] of W) { const p = (x * i + y * j) / n * 6.28318 + f, c = Math.cos(p) + .35 * Math.cos(2 * p), l = Math.hypot(x, y); a += c * x / l * h; b += c * y / l * h; } X[j * n + i] = a; Y[j * n + i] = b; m = Math.max(m, Math.abs(a), Math.abs(b)); }
+  for (let i = 0; i < n * n; i++) { d[i * 4] = 127.5 + X[i] / m * 127; d[i * 4 + 1] = 127.5 + Y[i] / m * 127; d[i * 4 + 3] = 255; } OL = new THREE.DataTexture(d, n, n); OL.wrapS = OL.wrapT = THREE.RepeatWrapping; OL.magFilter = THREE.LinearFilter; OL.minFilter = THREE.LinearMipmapLinearFilter; OL.generateMipmaps = true; OL.needsUpdate = true; return OL;
 }
 
 // ---------- cielo: se dibuja una vez por ambiente en un cubo y a partir de ahí solo se lee ----------
@@ -191,8 +218,8 @@ void main(){vec3 d=normalize(vD);float h=max(d.y,0.),s=max(dot(d,uSol),0.);
  if(d.y<0.)c=mix(c,mix(horiz,monteC,.6),smoothstep(0.,.12,-d.y));
  gl_FragColor=vec4(c,1.);}`;
 export class Cielo {
-  constructor(renderer, lado = 768) {
-    this.r = renderer; this.rt = new THREE.WebGLCubeRenderTarget(lado, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  constructor(renderer, lado = 768, fmt = {}) {
+    this.r = renderer; this.rt = new THREE.WebGLCubeRenderTarget(lado, { type: THREE.HalfFloatType, ...fmt, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.cam = new THREE.CubeCamera(.1, 10, this.rt); const v = n => ({ value: new THREE.Vector3() });
     this.m = new THREE.ShaderMaterial({ side: THREE.BackSide, depthTest: false, depthWrite: false, toneMapped: false, uniforms: { uSol: U.uSol, cenit: v(), medio: v(), horiz: v(), halo: v(), nubeC: v(), nubeS: v(), monteC: v(), cubre: { value: .5 }, estrellas: { value: 0 }, monte: { value: .1 }, altoNube: { value: 1 } }, vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: CIELO });
     this.es = new THREE.Scene(); this.es.add(new THREE.Mesh(new THREE.BoxGeometry(2, 2, 2), this.m));

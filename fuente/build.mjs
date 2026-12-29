@@ -9,7 +9,7 @@ const r = await build({ ...op, entryPoints: ['src/game.js'], plugins: [conObrero
 fs.rmSync('dist', { recursive: true, force: true }); fs.mkdirSync('dist');
 let html = fs.readFileSync('src/index.html', 'utf8');
 const letra = (n, f, p) => `@font-face{font-family:${n};font-weight:${p};font-style:normal;font-display:block;src:url(data:font/woff2;base64,${fs.readFileSync('src/fuentes/' + f).toString('base64')}) format("woff2")}`; html = html.replace('/*FUENTES*/', letra('Titulos', 'titulos.woff2', '100 900') + letra('Texto', 'texto.woff2', '100 900'));
-const nombres = []; for (const [n, d] of [['juego.js', r.outputFiles[0].text], ['coche-datos.js', fs.readFileSync('src/coche-datos.js')], ['sonido-datos.js', fs.readFileSync('src/sonido-datos.js')], ['musica-datos.js', fs.readFileSync('src/musica-datos.js')]]) {
+const nombres = []; for (const [n, d] of [['juego.js', r.outputFiles[0].text], ['coche-datos.js', fs.readFileSync('src/coche-datos.js')], ['sonido-datos.js', fs.readFileSync('src/sonido-datos.js')], ['musica-datos.js', fs.readFileSync('src/musica-datos.js')], ['fotos-datos.js', fs.readFileSync('src/fotos-datos.js')]]) {
   const h = crypto.createHash('sha1').update(d).update(n === 'juego.js' ? html : '').digest('hex').slice(0, 8), // la página cuenta para la versión: si solo cambia ella, también se renueva
     f = n.replace('.js', '.' + h + '.js'); fs.writeFileSync('dist/' + f, d); nombres.push(f); html = html.replace(n, f); console.log(f, (fs.statSync('dist/' + f).size / 1024 | 0) + ' KB');
 }

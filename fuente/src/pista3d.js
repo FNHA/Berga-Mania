@@ -17,8 +17,10 @@ function dibujaAsfalto(base) { // 21 m de ancho por 24 m de largo; el verde guar
     const im = g.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (r() - .5) * 24 + (r() < .025 ? 26 : 0) - (r() < .02 ? 20 : 0); d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(im, 0, 0);
     // rodadas oscuras de goma
     for (const [x, l, k] of [[.29, .10, .26], [.41, .08, .34], [.59, .08, .34], [.71, .10, .26]]) { const q = g.createLinearGradient((x - l) * w, 0, (x + l) * w, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(.5, `rgba(5,5,9,${k})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect((x - l) * w, 0, 2 * l * w, h); }
-    for (const y of [0, .5]) { g.strokeStyle = 'rgba(6,6,10,.6)'; g.lineWidth = 4; g.beginPath(); g.moveTo(0, h * y + 2); g.lineTo(w, h * y + 2); g.stroke(); g.strokeStyle = 'rgba(180,180,186,.14)'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, h * y + 6); g.lineTo(w, h * y + 6); g.stroke(); }
-    for (let i = 0; i < 7; i++) { g.strokeStyle = 'rgba(8,8,12,.4)'; g.lineWidth = 1.5; g.beginPath(); let x = r() * w, y = r() * h; g.moveTo(x, y); for (let k = 0; k < 9; k++) g.lineTo(x += (r() - .5) * 60, y += r() * 34); g.stroke(); }
+    for (const y of [0, .5]) { g.strokeStyle = 'rgba(8,8,12,.34)'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, h * y + 2); g.lineTo(w, h * y + 2); g.stroke(); }
+    // la trazada, más oscura y pulida por las ruedas, y los lados algo más claros y polvorientos
+    { const q = g.createLinearGradient(0, 0, w, 0); q.addColorStop(0, 'rgba(190,184,174,.20)'); q.addColorStop(.17, 'rgba(120,118,116,.05)'); q.addColorStop(.36, 'rgba(6,6,12,.20)'); q.addColorStop(.5, 'rgba(6,6,12,.13)'); q.addColorStop(.64, 'rgba(6,6,12,.20)'); q.addColorStop(.83, 'rgba(120,118,116,.05)'); q.addColorStop(1, 'rgba(190,184,174,.20)'); g.fillStyle = q; g.fillRect(0, 0, w, h); }
+    for (let i = 0; i < 15; i++) { const x = (.24 + r() * .52) * w, y = r() * h, l = 60 + r() * 260, a = (r() - .5) * 26; g.strokeStyle = `rgba(4,4,8,${.06 + r() * .10})`; g.lineWidth = 7 + r() * 5; for (const oy of [-h, 0]) { g.beginPath(); g.moveTo(x, y + oy); g.quadraticCurveTo(x + a * .3, y + oy + l * .5, x + a, y + oy + l); g.stroke(); } }
     g.fillStyle = '#f2f4f7'; g.fillRect(47, 0, 15, h); g.fillRect(w - 62, 0, 15, h); g.fillStyle = 'rgba(242,244,247,.92)'; g.fillRect(w / 2 - 6, 0, 12, h * .25); g.fillRect(w / 2 - 6, h * .5, 12, h * .25);
     // las líneas también se desgastan
     g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(60,62,68,${r() * .5})`; const x = [47, w - 62, w / 2 - 6][i % 3]; g.fillRect(x + r() * 13, r() * h, 1 + r() * 3, 1 + r() * 5); }
@@ -65,7 +67,10 @@ export function hazPista(tr, T, alto) {
   };
   const pon = (M, mat, o = {}) => { if (!M.i.length) return null; const m = new THREE.Mesh(M.geo(), mat); m.frustumCulled = false; m.castShadow = !!o.sombra; m.renderOrder = o.orden || 0; grupo.add(m); return m; };
   const H = HALF, K = { doble: true, obra: true };
-  { const M = new Masa(); cinta(M, [-H, 0], [H, 0], { vl: 24, partes: 2 }); pon(M, materia({ ...K, map: asf, coche: true, brillo: [26, .16, .16] })); }
+  // el color de cada neón se derrama en el asfalto que tiene al lado; de noche, mucho más
+  const NEO = T.neon.map(x => ({ value: new THREE.Color(x) })), derrame = { uni: { uN0: NEO[0], uN1: NEO[1], uN2: NEO[2], uN3: NEO[3], uDer: { value: T.neonPiso } }, dec: 'uniform vec3 uN0,uN1,uN2,uN3;uniform float uDer;',
+    luz: '{float e=abs(vU.x*2.-1.);if(e>.35){float w=.5+.5*sin(vU.y*24./90.);e*=e;e*=e;c+=(vU.x<.5?mix(uN0,uN1,w):mix(uN2,uN3,w))*(e*e*.55+e*.16)*uDer*(.35+b.g*3.);}}' };
+  { const M = new Masa(); cinta(M, [-H, 0], [H, 0], { vl: 24, partes: 2 }); pon(M, materia({ ...K, ...derrame, map: asf, coche: true, brillo: T.faros ? [34, .30, .42] : [26, .20, .22] })); }
   { const M = new Masa(); for (const s of [-1, 1]) cinta(M, s < 0 ? [-H, .07] : [H - 1, .035], s < 0 ? [-H + 1, .035] : [H, .07], { vl: 6, tumbada: true }); pon(M, materia({ ...K, map: tex[0], coche: true, brillo: [50, .5, .25], encima: 1 })); }
   { const M = new Masa(); cinta(M, [-H - .35, 1.15], [-H, 0], { vl: 32, tumbada: true, v0: 1, v1: 0 }); cinta(M, [H, 0], [H + .35, 1.15], { vl: 32, tumbada: true }); pon(M, materia({ ...K, map: tex[1], coche: true, brillo: [60, .35, .12] })); }
   // canto y panza del tablero

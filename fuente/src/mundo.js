@@ -1,6 +1,6 @@
 // El mundo: cambia de mapa, calcula la sombra una sola vez, dibuja la escena y le pone los efectos de pantalla.
 import * as THREE from 'three';
-import { U, Cielo, SombraCoche, filtro } from './pintura.js';
+import { U, Cielo, SombraCoche, filtro, solEn } from './pintura.js';
 import { TEMAS } from './temas.js';
 import { hazPista } from './pista3d.js';
 import { hazTerreno, hazDecorado } from './decorado.js';
@@ -15,8 +15,7 @@ export class Mundo {
     const R = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance' }); this.gl = R.getContext();
     R.toneMapping = THREE.NoToneMapping; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; R.info.autoReset = false; R.sortObjects = true;
     this.es = new THREE.Scene(); this.es.matrixWorldAutoUpdate = true; this.sol = new THREE.DirectionalLight(0xffffff, 3); this.sol.castShadow = true; this.sol.shadow.autoUpdate = false; this.es.add(this.sol, this.sol.target);
-    this.cielo = new Cielo(R, 768); this.es.add(this.cielo.malla); this.somCoche = new SombraCoche(R, silueta);
-    this.fmt = this.formato(); this.q = new THREE.Scene(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.tri = new THREE.Mesh(g); this.tri.frustumCulled = false; this.q.add(this.tri); this.qc = new THREE.Camera();
+    this.fmt = this.formato(); this.cielo = new Cielo(R, 1024, this.fmt); this.es.add(this.cielo.malla); this.somCoche = new SombraCoche(R, silueta); this.q = new THREE.Scene(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); this.tri = new THREE.Mesh(g); this.tri.frustumCulled = false; this.q.add(this.tri); this.qc = new THREE.Camera();
     this.escala = 1; this.nivel = -1; this.w = this.h = 1; this.bl = [];
     const t = () => ({ value: null }), p = () => ({ value: new THREE.Vector2() });
     this.mPre = pase(`uniform sampler2D t;uniform vec2 px,k;varying vec2 v;vec3 s(vec2 o){return min(texture2D(t,min(v*k+o*px,k-px)).rgb,vec3(24.));}
@@ -24,7 +23,7 @@ export class Mundo {
     this.mBaja = pase('uniform sampler2D t;uniform vec2 px;varying vec2 v;void main(){vec3 c=texture2D(t,v).rgb*4.;c+=texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(c*.125,1.);}', { t: t(), px: p() });
     this.mSube = pase('uniform sampler2D t;uniform vec2 px;uniform float f;varying vec2 v;void main(){vec3 c=texture2D(t,v+vec2(-px.x*2.,0.)).rgb+texture2D(t,v+vec2(px.x*2.,0.)).rgb+texture2D(t,v+vec2(0.,px.y*2.)).rgb+texture2D(t,v-vec2(0.,px.y*2.)).rgb+(texture2D(t,v+px).rgb+texture2D(t,v-px).rgb+texture2D(t,v+vec2(px.x,-px.y)).rgb+texture2D(t,v+vec2(-px.x,px.y)).rgb)*2.;gl_FragColor=vec4(c*.08333*f,1.);}', { t: t(), px: p(), f: { value: 1 } }, { blending: THREE.AdditiveBlending, transparent: true });
     // un acabado por calidad, listos desde el principio: cambiar de calidad en plena vuelta no compila nada
-    this.fin = { t: t(), b: t(), px: p(), k: p(), ct: { value: new THREE.Vector2(.5, .47) }, vel: { value: 0 }, turbo: { value: 0 }, tm: { value: 0 }, expo: { value: 1 }, brillo: { value: .55 }, nit: { value: 0 }, asp: { value: 1 }, velo: { value: 0 }, golpe: { value: 0 } }; this.mFins = NIVELES.map(c => pase(`uniform sampler2D t,b;uniform vec2 px,k,ct;uniform float vel,turbo,tm,expo,brillo,nit,asp,velo,golpe;varying vec2 v;
+    this.fin = { t: t(), b: t(), px: p(), k: p(), ct: { value: new THREE.Vector2(.5, .47) }, vel: { value: 0 }, turbo: { value: 0 }, tm: { value: 0 }, expo: { value: 1 }, brillo: { value: .55 }, nit: { value: 0 }, asp: { value: 1 }, velo: { value: 0 }, golpe: { value: 0 }, tinS: { value: new THREE.Color(0, 0, 0) }, tinL: { value: new THREE.Color(0, 0, 0) } }; this.mFins = NIVELES.map(c => pase(`uniform sampler2D t,b;uniform vec2 px,k,ct;uniform float vel,turbo,tm,expo,brillo,nit,asp,velo,golpe;uniform vec3 tinS,tinL;varying vec2 v;
       float h(float n){return fract(sin(n*91.3458)*47453.5453);}float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
       vec3 s(vec2 u){return texture2D(t,clamp(u,vec2(0.),vec2(1.)-px/k)*k).rgb;}
       void main(){vec2 d=v-ct;float r=length(d*vec2(asp,1.));vec3 c;float ru=h2(gl_FragCoord.xy+fract(tm)*61.);
@@ -37,8 +36,9 @@ export class Mundo {
       c+=texture2D(b,v).rgb*brillo;
       #endif
       if(turbo>.01){float an=atan(d.y,d.x*asp)*32.,id=floor(an),l=step(.84,h(id+floor(tm*20.)))*(1.-smoothstep(.0,.5,abs(fract(an)-.5)))*smoothstep(.42,1.,r);c+=vec3(.75,.88,1.)*l*turbo*.6;}
-      c*=1.-.30*smoothstep(.55,1.25,r);c*=expo;float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.14),0.);
+      c*=1.-.24*smoothstep(.55,1.25,r);c*=expo;float l=dot(c,vec3(.2126,.7152,.0722));c=max(mix(vec3(l),c,1.14),0.);
       c=clamp((c*(2.51*c+.03))/(c*(2.43*c+.59)+.14),0.,1.);c=mix(c*12.92,1.055*pow(max(c,vec3(1e-5)),vec3(.41667))-.055,step(.0031308,c));
+      {float y=dot(c,vec3(.3,.59,.11));c+=mix(tinS,tinL,y)*(y-y*y)*4.;c=clamp(c+(c*c*(3.-2.*c)-c)*.22,0.,1.);}
       c=mix(c,vec3(1.),golpe);c*=1.-velo;gl_FragColor=vec4(c+(ru-.5)/255.,1.);}`, this.fin, { defines: { TAPS: c.taps, ...(c.brillo ? { BRILLO: 1 } : {}) } }));
     this.reloj = this.gl.getExtension('EXT_disjoint_timer_query_webgl2'); this.pend = []; this.gpu = 0;
   }
@@ -62,7 +62,7 @@ export class Mundo {
     const deco = hazDecorado(tr, T, tema, semilla, terr); if (!await sigue()) { pista.suelta(); deco.suelta(); terr.malla.geometry.dispose(); terr.malla.material.dispose(); return false; }
     this.quita(); this.mapa = { tr, T, tema, terr, pista, deco }; this.es.add(pista.grupo, deco.grupo, terr.malla);
     for (const g of [pista.grupo, deco.grupo]) g.traverse(o => { o.matrixAutoUpdate = false; }); terr.malla.matrixAutoUpdate = false;
-    if (this.tema !== tema) { this.tema = tema; const c = (u, a) => u.value.setRGB(...a); U.uSol.value.set(...T.sol).normalize(); c(U.uLuz, T.luz); c(U.uAlto, T.alto); c(U.uBajo, T.bajo); c(U.uNiebla, T.niebla); c(U.uNieblaSol, T.nieblaSol); c(U.uCenit, T.cenit); c(U.uHoriz, T.horiz); U.uNieblaK.value = T.nieblaK; this.fin.expo.value = T.expo; U.uFaro.value = T.faros ? 3.2 : 0;
+    if (this.tema !== tema) { this.tema = tema; const c = (u, a) => u.value.setRGB(...a); U.uSol.value.set(...T.sol).normalize(); c(U.uLuz, T.luz); c(U.uAlto, T.alto); c(U.uBajo, T.bajo); c(U.uNiebla, T.niebla); c(U.uNieblaSol, T.nieblaSol); c(U.uCenit, T.cenit); c(U.uHoriz, T.horiz); U.uNieblaK.value = T.nieblaK; this.fin.expo.value = T.expo; U.uFaro.value = T.faros ? 3.2 : 0; U.uNubK.value = T.sombraNube || 0; c(this.fin.tinS, T.tinS); c(this.fin.tinL, T.tinL);
       this.cielo.pon(T); U.uCieloK.value = T.faros ? 1.8 : 1; U.uPiso.value.set(T.asfalto).multiplyScalar(T.faros ? .55 : 1.35); }
     this.encaja(tr); this.sombra(); return true;
   }
@@ -84,7 +84,7 @@ export class Mundo {
   dibuja(cam, o) {
     const R = this.r, gl = this.gl, c = NIVELES[this.nivel]; R.info.reset(); if (this.pideSombra && !o.escena) this.pintaSombra(cam); U.uT.value = o.t % 1000;
     let q = null; if (this.reloj && !this.mide) { this.recoge(); if (this.pend.length < 4) { q = gl.createQuery(); gl.beginQuery(this.reloj.TIME_ELAPSED_EXT, q); } }
-    if (o.coche) this.somCoche.pinta(o.coche.position, o.coche.quaternion);
+    U.uSolC.value = o.coche ? solEn(o.coche.position.x, o.coche.position.z) : 1; if (o.coche) this.somCoche.pinta(o.coche.position, o.coche.quaternion);
     const w = Math.max(2, Math.round(this.w * this.escala)), h = Math.max(2, Math.round(this.h * this.escala)), rt = this.rt; rt.viewport.set(0, 0, w, h); rt.scissor.set(0, 0, w, h); rt.scissorTest = true; R.setRenderTarget(rt); R.render(o.escena || this.es, cam);
     const u = this.fin, B = this.bl; u.k.value.set(w / this.w, h / this.h); u.px.value.set(1 / this.w, 1 / this.h);
     if (B.length) {

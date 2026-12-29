@@ -15,6 +15,23 @@ const dibujaSuelo = () => lienzo(512, 512, (g, w, h) => { // grano neutro: el co
   const im = g.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (r() - .5) * 46 + (r() < .02 ? -50 : 0); d[i] += n; d[i + 1] += n; d[i + 2] += n; } g.putImageData(im, 0, 0);
 }, { srgb: false });
 
+// ---------- cómo se pinta el suelo: manchas grandes, medianas y grano, y lo propio de cada sitio (praderas que mueve el viento, dunas rizadas) ----------
+const MANCHAS = 'float g1=texture2D(uMap,vW.xz*.0061+.37).g,g2=vU.x,ce=max(0.,1.-dist*.0085);ce*=ce;b.rgb*=(.55+.62*g1)*1.34;';
+const PRADO = `float ve=smoothstep(.02,.16,b.g-b.r);float m=smoothstep(.60,.86,g1*.55+g2*.5);vec3 cl=mix(vec3(.80,.96,.92),vec3(1.22,1.05,.60),m);
+  if(dist<700.){float on=sin(dot(vW.xz,vec2(.115,.062))-uT*1.5+g1*13.+g2*9.);cl*=1.+.085*on*(1.-dist*.00143);}
+  if(ce>.03){vec4 fi=texture2D(uMap,vW.xz*.23);cl*=1.+(fi.g-.72)*1.5*ce;vec2 q=vW.xz*2.3,ii=floor(q);float r=h21(ii);float fl=step(.975,r)*step(.70,g1)*(1.-smoothstep(.10,.30,length(fract(q)-.5)))*smoothstep(.10,.45,ce);b.rgb=mix(b.rgb,r>.99?vec3(.95,.80,.22):vec3(.88,.86,.92),fl*ve*.85);}
+  b.rgb*=mix(vec3(1.),cl,max(ve,.35));`;
+const MAR = `vec2 fu=(vW.xz-uCaja.xy)*uCaja.zw;float de=(fu.x<0.||fu.y<0.||fu.x>1.||fu.y>1.)?1.:texture2D(uFon,fu).r;float ho=clamp(dist*.0011,0.,1.);
+  vec2 r1=texture2D(uOlas,vW.xz*.03+uT*vec2(.012,-.009)).rg;float ma=.5+.5*sin(vW.x*.011+vW.z*.017+r1.y*2.);
+  b.rgb=mix(mix(vec3(.10,.60,.56),vec3(.012,.30,.42),smoothstep(.10,.75,de)),vec3(.008,.15,.33),max(ho,smoothstep(.55,1.,de)*.7));b.rgb*=.82+.36*ma+.30*(r1.x-.5);
+  float es=de-.111+(r1.x-.5)*.055;float li=smoothstep(.030,.0,abs(es-.012))+smoothstep(.016,.0,abs(es-.055-.012*sin(uT*.7+ma*6.)))*.6;b.rgb=mix(b.rgb,vec3(.86,.93,.92),clamp(li,0.,1.)*(1.-ho));`;
+const PISO = {
+  valle: MANCHAS + PRADO, costa: MANCHAS + PRADO,
+  desierto: MANCHAS + `float m=smoothstep(.58,.88,g2*.6+g1*.45);b.rgb*=mix(vec3(.90,.86,.90),vec3(1.14,1.06,.92),m);
+  {if(dist<260.){float d=dot(vW.xz,vec2(.92,.39))*1.05+g1*22.+g2*30.;b.rgb*=1.+.13*sin(d)*(1.-dist/260.)+(texture2D(uMap,vW.xz*.21).g-.72)*1.2*ce;}}`,
+  noche: MANCHAS + 'b.rgb*=mix(vec3(.82,.92,1.1),vec3(1.1,1.02,.98),smoothstep(.6,.85,g2));if(ce>.03)b.rgb*=1.+(texture2D(uMap,vW.xz*.23).g-.72)*1.3*ce;',
+};
+
 // ---------- terreno ----------
 export function hazTerreno(tr, T, tema, semilla) {
   const { pts, N } = tr, sx = (semilla % 997) * .37, sz = (semilla % 787) * .53; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of pts) { x0 = Math.min(x0, q.p[0]); x1 = Math.max(x1, q.p[0]); z0 = Math.min(z0, q.p[2]); z1 = Math.max(z1, q.p[2]); }
@@ -33,7 +50,7 @@ export function hazTerreno(tr, T, tema, semilla) {
   for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const k = j * (G + 1) + i, x = X[i], z = Z[j]; let h = nat(x, z); const [L, D] = limite(x, z); if (D < 300) { const sube = tema === 'costa' && h < -3 ? 0 : tema === 'noche' ? 0 : 10 * sm(70, 14, D); h = Math.min(L, h + sube); } H[k] = h; DD[k] = D; }
   // lectura en cualquier punto
   const busca = (A, v) => { let a = 0, b = G; while (b - a > 1) { const m = (a + b) >> 1; if (A[m] > v) b = m; else a = m; } return a; }, lee = A => (x, z) => { const i = busca(X, x), j = busca(Z, z), u = cl((x - X[i]) / (X[i + 1] - X[i])), v = cl((z - Z[j]) / (Z[j + 1] - Z[j])), k = j * (G + 1) + i; return lerp(lerp(A[k], A[k + 1], u), lerp(A[k + G + 1], A[k + G + 2], u), v); }, alto = lee(H), lejos = lee(DD);
-  const g = new THREE.BufferGeometry(), P = new Float32Array(H.length * 3), C = new Float32Array(H.length * 3), A = T.suelo.map(c => new THREE.Color(c)), c = new THREE.Color(), K1 = new THREE.Color(), K2 = new THREE.Color(0x3f7a38), I = [];
+  const g = new THREE.BufferGeometry(), P = new Float32Array(H.length * 3), C = new Float32Array(H.length * 3), A = T.suelo.map(c => new THREE.Color(c)), c = new THREE.Color(), K1 = new THREE.Color(), K2 = new THREE.Color(0x55793c), I = [];
   for (let j = 0; j <= G; j++) for (let i = 0; i <= G; i++) { const k = j * (G + 1) + i; P.set([X[i], H[k], Z[j]], k * 3); }
   for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const k = j * (G + 1) + i; if ((i + j) % 2) I.push(k, k + G + 1, k + 1, k + 1, k + G + 1, k + G + 2); else I.push(k, k + G + 1, k + G + 2, k, k + G + 2, k + 1); }
   g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(I), 1)); g.computeVertexNormals(); const Nn = g.attributes.normal;
@@ -41,8 +58,8 @@ export function hazTerreno(tr, T, tema, semilla) {
     if (tema === 'costa') { c.lerp(K1.copy(A[2]).lerp(K2, sm(.42, .66, fbm2(x * .011 + 40, z * .011, 3))), sm(1.2, 4.5, h) * sm(.25, .5, n + .15)); if (h < -2.2) c.lerp(new THREE.Color(0x7fb9a8), sm(-2.2, -7, h)); } else c.lerp(A[2], tema === 'valle' ? sm(.16, .36, pen) : sm(.10, .34, pen));
     if (tema === 'valle') { c.lerp(new THREE.Color(0x3c6a35), sm(.5, .7, fbm2(x * .006 + 9, z * .006, 3)) * .7); if (h > 60) c.lerp(new THREE.Color(0x8a8f8c), sm(60, 110, h)); }
     const cerca = sm(34, 12, DD[k]); if (tema !== 'costa') c.lerp(new THREE.Color(tema === 'desierto' ? 0xb06a44 : tema === 'valle' ? 0x9a8a62 : 0x3a3d48), cerca * .45); C.set([c.r, c.g, c.b], k * 3); }
-  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(H.length * 2), 2));
-  const m = new THREE.Mesh(g, materia({ col: true, map: fijo('suelo', dibujaSuelo), mapaMundo: 1 / 26, pinta: 'b.rgb*=.55+.62*texture2D(uMap,vW.xz*.0061+.37).g;b.rgb*=1.34;' })); m.frustumCulled = false; m.castShadow = true; m.renderOrder = 5;
+  g.setAttribute('color', new THREE.BufferAttribute(C, 3)); { const uv = new Float32Array(H.length * 2); for (let k = 0; k < H.length; k++) uv[k * 2] = .45 + .6 * fbm2(P[k * 3] * .0095 + 31, P[k * 3 + 2] * .0095 + 7, 3); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); } // manchas grandes: van en cada vértice
+  const m = new THREE.Mesh(g, materia({ col: true, map: fijo('suelo', dibujaSuelo), mapaMundo: 1 / 26, pinta: PISO[tema] || PISO.noche })); m.frustumCulled = false; m.castShadow = true; m.renderOrder = 5;
   return { malla: m, alto, lejos, cx, cz, rx, rz };
 }
 
@@ -66,7 +83,7 @@ function sierra(k, noche) {
 }
 /** Coloca el decorado. Devuelve el grupo y cómo soltarlo. */
 export function hazDecorado(tr, T, tema, semilla, terr) {
-  const grupo = new THREE.Group(), { alto, lejos, cx, cz, rx, rz } = terr; let s = (semilla * 7919 + 131) % 2147483647 || 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, n2 = (a, b) => a + r() * (b - a);
+  const suelta = [], grupo = new THREE.Group(), { alto, lejos, cx, cz, rx, rz } = terr; let s = (semilla * 7919 + 131) % 2147483647 || 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, n2 = (a, b) => a + r() * (b - a);
   // busca sitios: a más de `d` metros de la pista, y cuanto más cerca más a menudo si `junto`
   const sitios = (n, d, o = {}) => { const L = []; for (let i = 0; i < n * 14 && L.length < n; i++) { const k = o.lejos || 1, x = cx + (r() * 2 - 1) * rx * k, z = cz + (r() * 2 - 1) * rz * k, D = lejos(x, z); if (D < d || o.max && D > o.max) continue; const h = alto(x, z); if (o.min !== undefined && h < o.min || o.tope !== undefined && h > o.tope || o.si && !o.si(x, z)) continue; L.push([x, h, z, D]); } return L; };
   const pon = (g, mat, L, sombra = true) => { const m = repite(g, mat, L, false); m.castShadow = sombra; m.renderOrder = 1; grupo.add(m); };
@@ -78,12 +95,15 @@ export function hazDecorado(tr, T, tema, semilla, terr) {
     for (let i = 0; i < 40; i++) { const a = i / 40 * 6.283 + r() * .1, d = n2(780, 1700), x = cx + Math.cos(a) * (d + rx * .4), z = cz + Math.sin(a) * (d + rz * .4), w = n2(70, 210); L[i % 5].push({ m: en(x, alto(x, z) - 6, z, 0, r() * 6.28, 0, w, n2(90, 240), w), c: claro() }); }
     G.forEach((g, i) => pon(g, R, L[i]));
   } else if (tema === 'costa') {
-    const agua = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200, 26, 26).rotateX(-Math.PI / 2), materia({ agua: true, color: 0x0f8fa8, brillo: [220, 2.4, .95], transparente: false, pinta: 'float ho=clamp(length(vW.xz-cameraPosition.xz)*.0012,0.,1.);b.rgb=mix(vec3(.05,.52,.54),vec3(.01,.17,.34),ho);' })); agua.position.set(cx, T.agua, cz); agua.updateMatrix(); /* el mundo no recalcula posiciones */ agua.frustumCulled = false; agua.renderOrder = 6; grupo.add(agua);
+    // cuánto hay de fondo en cada punto: orilla turquesa con espuma y mar adentro azul
+    const ax = rx * 1.5, az = rz * 1.5, nf = 192, fo = new Uint8Array(nf * nf * 4); for (let j = 0; j < nf; j++) for (let i = 0; i < nf; i++) { const k = (j * nf + i) * 4; fo[k] = 255 * cl((T.agua - alto(cx - ax + (i + .5) / nf * 2 * ax, cz - az + (j + .5) / nf * 2 * az) + 1) / 9); fo[k + 3] = 255; }
+    const FO = new THREE.DataTexture(fo, nf, nf); FO.magFilter = FO.minFilter = THREE.LinearFilter; FO.needsUpdate = true; suelta.push(FO);
+    const agua = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200, 26, 26).rotateX(-Math.PI / 2), materia({ agua: true, brillo: [240, 2.2, .85], uni: { uFon: { value: FO }, uCaja: { value: new THREE.Vector4(cx - ax, cz - az, 1 / (2 * ax), 1 / (2 * az)) } }, dec: 'uniform sampler2D uFon;uniform vec4 uCaja;', pinta: MAR })); agua.position.set(cx, T.agua, cz); agua.updateMatrix(); /* el mundo no recalcula posiciones */ agua.frustumCulled = false; agua.renderOrder = 6; grupo.add(agua);
     const isl = []; for (let i = 0; i < 16; i++) { const a = r() * 6.283, d = n2(900, 1900); isl.push({ m: en(cx + Math.cos(a) * d, T.agua - 7.4, cz + Math.sin(a) * d, 0, r() * 6, 0, n2(60, 190), n2(26, 90), n2(60, 150)), c: claro() }); } pon(fijo('isla', () => pinta(mesa(2.2, false), (x, y) => y < .12 ? 0xe9d9ae : y < .5 ? 0x5f9a50 : 0x3f7f45)), st(), isl, false);
   } else { // montañas al fondo
     // dos filas: una de cerros más bajos y otra de cumbres altas detrás, difuminadas por la distancia
     const no = tema === 'noche', L = [[], [], [], []], M = materia({ col: true, plano: true, map: fijo('suelo', dibujaSuelo), mapaMundo: 1 / 210, pinta: 'b.rgb*=.62+.52*texture2D(uMap,vec2(vW.x+vW.z,vW.y*1.7)*.0072).g;b.rgb*=1.36;' }); for (const [n, d0, d1, w0, w1, h0, h1] of [[15, 620, 860, 150, 250, 60, 125], [21, 1080, 1750, 300, 560, 190, 400]]) for (let i = 0; i < n; i++) { const a = (i + r() * .8) / n * 6.283, d = n2(d0, d1), x = cx + Math.cos(a) * (d + rx * .45), z = cz + Math.sin(a) * (d + rz * .45), w = n2(w0, w1); let y = alto(x, z); for (const [u, v] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) y = Math.min(y, alto(x + u * w * .8, z + v * w * .8) + 26); L[Math.floor(r() * 4)].push({ m: en(x, y - 10, z, 0, r() * 6.28, 0, w, n2(h0, h1), w * n2(.7, 1)), c: claro() }); }
     L.forEach((l, i) => l.length && pon(fijo('sierra' + i + no, () => sierra(i + 1, no)), M, l, false));
   }
-  return { grupo, suelta() { grupo.traverse(o => { if (!o.isMesh) return; if (!Object.values(FIJO).includes(o.geometry)) o.geometry.dispose(); o.material.dispose(); o.dispose?.(); }); } };
+  return { grupo, suelta() { suelta.forEach(t => t.dispose()); grupo.traverse(o => { if (!o.isMesh) return; if (!Object.values(FIJO).includes(o.geometry)) o.geometry.dispose(); o.material.dispose(); o.dispose?.(); }); } };
 }

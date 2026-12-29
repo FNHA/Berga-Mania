@@ -29,7 +29,7 @@ vU=uv;
 vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=mat3(modelMatrix)*n;vS=(uMSombra*vec4(vW+normalize(vN)*.12,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAG = `
 precision highp sampler2DShadow;
-uniform samplerCube uCielo;uniform float uCieloK,uSombraK,uTexel;uniform sampler2DShadow uSombra;uniform vec3 uSol,uLuz,uPiso,uNorte,uAc,uCol[18],uEmi[18];uniform vec4 uMat[18];
+uniform samplerCube uCielo;uniform float uCieloK,uSombraK,uTexel,uSolC;uniform sampler2DShadow uSombra;uniform vec3 uSol,uLuz,uPiso,uNorte,uAc,uCol[18],uEmi[18];uniform vec4 uMat[18];
 varying vec3 vN,vW,vP,vL,vS;varying float vA;flat varying int vI;
 #ifdef DIBUJO
 uniform sampler2D uMap;varying vec2 vU;
@@ -63,10 +63,10 @@ void main(){
  #ifdef VELADO
  // a medio transparentar no se aprecia el detalle: luz del cielo, sol con una sola lectura de sombra y un reflejo
  if(uSombraK>0.&&vS.x>0.&&vS.x<1.&&vS.y>0.&&vS.y<1.)s=mix(1.,texture(uSombra,vec3(vS.xy,vS.z-.0004)),uSombraK);
- float fr=(.04+.96*pow(1.-nv,5.))*m.z;vec3 col=c*(1.-.6*m.x)*(cie(N,8.3)*vA+uLuz*nl*s*mix(1.,vA,.35))*(1.-fr)+cie(reflect(-V,N),2.5)*mix(vec3(fr),c,m.x*.6)*mix(vA,1.,.3);
+ float fr=(.04+.96*pow(1.-nv,5.))*m.z;vec3 col=c*(1.-.6*m.x)*(cie(N,8.3)*vA+uLuz*uSolC*nl*s*mix(1.,vA,.35))*(1.-fr)+cie(reflect(-V,N),2.5)*mix(vec3(fr),c,m.x*.6)*mix(vA,1.,.3);
  #else
  if(uSombraK>0.&&vS.x>0.&&vS.x<1.&&vS.y>0.&&vS.y<1.){float z=vS.z-.0004;s=mix(1.,(texture(uSombra,vec3(vS.xy+vec2(uTexel,0.),z))+texture(uSombra,vec3(vS.xy-vec2(uTexel,0.),z)))*.5,uSombraK);}
- vec3 L=uLuz*nl*s*mix(1.,vA,.35),H=normalize(V+uSol),R=reflect(-V,N),f0=mix(vec3(.04),c,m.x),df=c*(1.-m.x);float nh=max(dot(N,H),0.),vh=max(dot(V,H),0.);
+ vec3 L=uLuz*uSolC*nl*s*mix(1.,vA,.35),H=normalize(V+uSol),R=reflect(-V,N),f0=mix(vec3(.04),c,m.x),df=c*(1.-m.x);float nh=max(dot(N,H),0.),vh=max(dot(V,H),0.);
  vec4 r=m.y*vec4(-1.,-.0275,-.572,.022)+vec4(1.,.0425,1.04,-.04);float a4=min(r.x*r.x,exp2(-9.28*nv))*r.x+r.y;vec2 ab=vec2(-1.04,1.04)*a4+r.zw;float a=m.y*m.y,lo=max(0.,log2(1000.*a));
  vec3 col=df*(cie(N,8.3)*vA+L)+cie(R,lo)*(f0*ab.x+ab.y)*mix(vA,1.,.12)+L*ggx(nh,max(a,.02))*(f0+(1.-f0)*pow(1.-vh,5.))*.25/mix(1.,nv*.5+.5,m.y);
  if(m.z>0.){float f=(.04+.96*pow(1.-nv,5.))*m.z,g=smoothstep(.05,.75,vA);col=col*(1.-f)+cie(R,max(0.,log2(1.+1000.*m.w*m.w)))*f*g+L*min(ggx(nh,.02),60.)*(.04+.96*pow(1.-vh,5.))*.25*m.z;}

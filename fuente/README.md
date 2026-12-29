@@ -14,6 +14,11 @@ Juego de coches 3D por turnos con un solo mando, de 1 a 16 jugadores. Mapas cort
 - «Elegir»: se marcan los circuitos en el orden en que se quieren correr, entre favoritos, copas, mapas propios y mapas al azar ya corridos.
 - La estrella (▢ con el mando) guarda un circuito como favorito, también los que salen al azar; un mapa al azar con estrella ya no caduca.
 
+## Aspecto
+- `src/vistas.js`: piezas dibujadas de los menús y del marcador (trofeos, barras, muestras, plano con los coches, velocímetro, mando con sus botones). En `src/game.js`, `DIBUJO` dice qué ajustes se enseñan dibujados.
+- Las fotos de los circuitos (`src/fotos-datos.js`, 273 KB, se cargan aparte) se hacen con `node herramientas/fotos.mjs`. Hay que repetirlo si cambian los circuitos o los paisajes.
+- Suelo, mar, luz de los neones en el asfalto y sombras de nubes van en los sombreadores (`src/pintura.js`, `src/decorado.js`, `src/pista3d.js`). Lo grande va en los vértices para no gastar por píxel. El color de cada ambiente está en `src/temas.js`.
+
 ## Mapas, récords y sombras
 - Al azar (`src/mapas.js`): se junta lo pedido en «Piezas» con curvas de enlace, se busca el orden que mejor se corre (`coste`: engancha pronto, guarda lo fuerte para el último tercio, no junta dos sustos, frena después de lo rápido) y se encadena sin cruces. El piloto automático tiene que acabarlo, también yendo despacio.
 - A mano (`src/editor.js`, `src/plano.js`): una fila de piezas del catálogo `src/piezas.js`, vista como un plano en 3D. Se guarda si el piloto lo acaba o si lo acaba una persona al probarlo.
