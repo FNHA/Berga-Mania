@@ -5,6 +5,7 @@ import { materia, lienzo, CAL } from './pintura.js';
 import { FACH as Q, fachadas } from './capas.js';
 import { Pila, lin, b16, coche, Zonas } from './pila.js';
 import { arboles } from './arboles.js';
+import { personas } from './personas.js';
 let pide = null;
 /** Descarga los datos de la ciudad una sola vez y deja lista la foto del suelo. */
 export const traeCiudad = () => window.CIUDAD?.lista ? Promise.resolve(true) : pide ||= new Promise(r => {
@@ -158,7 +159,7 @@ export function hazCiudad(tr, alto) {
   for (const [L, h, c, t] of D.verjas) { const k = lin(c), M = Zn.en(L[0][0], L[0][1]); for (let i = 0; i + 1 < L.length; i++) { const a = L[i], b = L[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / (t === 'liston' ? .16 : .2))), dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l, w = t === 'liston' ? .045 : .016, y0 = alto(a[0], a[1]), y1 = alto(b[0], b[1]); for (let j = 0; j < n; j++) { const s = (j + .5) / n * l, x = a[0] + dx * s, z = a[1] + dz * s, y = y0 + (y1 - y0) * j / n; M.quad([x - dx * w, y + .1, z - dz * w], [x + dx * w, y + .1, z + dz * w], [x + dx * w, y + h, z + dz * w], [x - dx * w, y + h, z - dz * w], [0, 0, .02, .5], Q.liso, k, null, 1); } for (const v of [.28, h - .18]) M.barra([a[0], y0 + v, a[1]], [b[0], y1 + v, b[1]], .028, k); M.barra([a[0], y0 - .2, a[1]], [a[0], y0 + h + .06, a[1]], .045, k); if (t === 'barra') { const e = lin('#9a958a'); M.quad([a[0], y0 - .2, a[1]], [b[0], y1 - .2, b[1]], [b[0], y1 + .35, b[1]], [a[0], y0 + .35, a[1]], [0, 0, l / 3, .2], Q.hormigon, e, null, 1); } } }
   muebles(Zn, D, alto, grupo, suelta);
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(5200, 5200, 20, 20).rotateX(-Math.PI / 2), materia({ agua: true, brillo: [220, .8, .42], pinta: RIO, ola: .20 })); m.position.set(500, 2.5, 0); m.updateMatrix(); m.frustumCulled = false; m.renderOrder = 6; grupo.add(m); suelta.push(m.geometry, m.material); }
-  Zn.mallas(grupo, mat, suelta); const mira = arboles(D, alto, grupo, suelta, tr); aparcados(D, alto, grupo, suelta); rotulos(D, alto, grupo, suelta);
+  Zn.mallas(grupo, mat, suelta); const mira = arboles(D, alto, grupo, suelta, tr); aparcados(D, alto, grupo, suelta); personas(tr, alto, mat, grupo, suelta); rotulos(D, alto, grupo, suelta);
   return { grupo, mira, suelta() { suelta.forEach(t => t.dispose()); } };
 }
 
