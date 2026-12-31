@@ -1,8 +1,25 @@
 // Mandos: PS4/PS5, Xbox y parecidos, teclado y pantalla táctil. Deja en `ent` el volante y los pedales, y devuelve lo que se ha pulsado.
-export const ent = { steer: 0, gas: 0, brake: 0, digital: true, tope: .65, visto: false, sin: false, nombre: '', pad: null, m: null };
+export const ent = { steer: 0, gas: 0, brake: 0, digital: true, tope: .65, visto: false, sin: false, dedo: 0, girar: false, nombre: '', pad: null, m: null };
 export const tactil = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-const cl = (x, a, b) => x < a ? a : x > b ? b : x, cola = [], teclas = {}, dedo = { x: 0, b: 0 };
+const cl = (x, a, b) => x < a ? a : x > b ? b : x, cola = [], teclas = {}, dedo = { x: 0, b: 0, a: 0 };
 export const pon = e => cola.push(e);
+
+// ---------- volante girando el teléfono ----------
+// De la orientación sale hacia dónde queda «abajo» visto desde la pantalla: el ángulo del volante es cuánto se ha girado eso.
+const gravedad = { x: 0, y: -1, z: 0, t: 0 }, RAD = Math.PI / 180; let escuchando = false;
+export function orienta(e) { if (e.beta == null || e.gamma == null) return; const b = e.beta * RAD, g = e.gamma * RAD; gravedad.x = Math.cos(b) * Math.sin(g); gravedad.y = -Math.sin(b); gravedad.t = performance.now(); }
+/** Ángulo del volante en grados (positivo a la derecha), o null si no hay sensor o el teléfono está tumbado. */
+export function giroMovil() {
+  if (!gravedad.t) return null; const a = ((screen.orientation?.angle ?? window.orientation ?? 0) + 360) % 360, { x, y } = gravedad, [r, u] = a === 90 ? [-y, x] : a === 270 ? [y, -x] : a === 180 ? [-x, -y] : [x, y];
+  return Math.hypot(r, u) < .2 ? 0 : Math.atan2(r, -u) / RAD;
+}
+/** El iPhone solo deja leer el sensor si se pide desde un toque. */
+export function pideSensor() {
+  if (escuchando) return; const E = window.DeviceOrientationEvent; if (!E) return;
+  const pon = () => { if (!escuchando) { escuchando = true; addEventListener('deviceorientation', orienta); } };
+  if (E.requestPermission) E.requestPermission().then(r => { if (r === 'granted') pon(); }).catch(() => { }); else pon();
+}
+if (tactil) { addEventListener('click', pideSensor, true); addEventListener('touchend', pideSensor, true); }
 
 // ---------- mando ----------
 const val = (p, i) => { const b = p.buttons[i]; return b === undefined ? 0 : typeof b === 'number' ? b : b.value || (b.pressed ? 1 : 0); };
@@ -35,16 +52,31 @@ if (typeof addEventListener !== 'undefined') {
 }
 
 /** Volante táctil: a fondo a 54 px del centro; el freno suelta el gas. */
-export function tacto(vol, pomo, freno, primero) {
+export function tacto(vol, pomo, freno, acel, primero) {
   let id = null; const mueve = e => { const r = vol.getBoundingClientRect(), x = e.clientX - r.left - r.width / 2; dedo.x = Math.abs(x) < 8 ? 0 : cl(Math.sign(x) * (Math.abs(x) - 8) / (48 * ent.tope), -1, 1); pomo.style.transform = `translateX(${cl(x, -r.width * .34, r.width * .34)}px)`; vol.classList.add('on'); }, suelta = e => { if (e.pointerId !== id) return; id = null; dedo.x = 0; pomo.style.transform = ''; vol.classList.remove('on'); }, FIN = ['pointerup', 'pointercancel', 'lostpointercapture'];
   vol.addEventListener('pointerdown', e => { e.preventDefault(); id = e.pointerId; vol.setPointerCapture(id); primero(); mueve(e); }); vol.addEventListener('pointermove', e => { if (e.pointerId === id) mueve(e); }); for (const ev of FIN) vol.addEventListener(ev, suelta);
   freno.addEventListener('pointerdown', e => { e.preventDefault(); freno.setPointerCapture(e.pointerId); dedo.b = 1; freno.classList.add('on'); }); for (const ev of FIN) freno.addEventListener(ev, () => { dedo.b = 0; freno.classList.remove('on'); });
+  acel.addEventListener('pointerdown', e => { e.preventDefault(); acel.setPointerCapture(e.pointerId); dedo.a = 1; acel.classList.add('on'); primero(); }); for (const ev of FIN) acel.addEventListener(ev, () => { dedo.a = 0; acel.classList.remove('on'); });
 }
 
 const T = (a, b) => teclas[a] || teclas[b] ? 1 : 0;
+// ---------- el teléfono como mando de la tele ----------
+const lejos = { g: 0, f: 0, a: null, t: 0 }, pulsadas = new Map();
+/** Lo que llega de un teléfono: pedales y ángulo (`g`, `f`, `a`) y las veces que se ha pulsado cada botón (`b`), que así no se pierde ninguna. */
+export function remoto(m, quien) {
+  if (m.b) { const P = pulsadas.get(quien) || {}; for (const [k, v] of Object.entries(m.b)) { if (BOTONES.includes(k) && v > (P[k] || 0)) cola.push(k); P[k] = v; } pulsadas.set(quien, P); }
+  if (m.k !== 'pedal') return; const activo = m.g || m.f || Math.abs(m.a || 0) > 4; if (!activo && lejos.quien && lejos.quien !== quien && performance.now() - lejos.t < 800) return; // con varios, manda el que está tocando
+  lejos.g = m.g ? 1 : 0; lejos.f = m.f ? 1 : 0; lejos.a = typeof m.a === 'number' ? cl(m.a, -180, 180) : null; lejos.quien = quien; lejos.t = performance.now();
+}
+const BOTONES = ['reinicia', 'pausa', 'ok', 'o', 'arriba', 'abajo', 'izq', 'der'];
+/** Ángulo del teléfono convertido en volante, según el giro elegido. */
+const deGrados = g => { const a = Math.abs(g), tope = cl(52 * ent.tope, 24, 45); return a > 2.5 ? Math.sign(g) * Math.min(1, (a - 2.5) / (tope - 2.5)) : 0; };
 /** Lee todo una vez por cuadro. Devuelve la lista de cosas pulsadas desde la última vez. */
 export function lee(dt) {
-  let st = T('ArrowRight', 'KeyD') - T('ArrowLeft', 'KeyA'), dig = true, gas = T('ArrowUp', 'KeyW'), fr = Math.max(T('ArrowDown', 'KeyS'), T('Space'), dedo.b); if (dedo.x) { st = dedo.x; dig = false; } if (tactil && !gas) gas = dedo.b ? 0 : 1; // en el móvil el gas va solo
+  let st = T('ArrowRight', 'KeyD') - T('ArrowLeft', 'KeyA'), dig = true, gas = T('ArrowUp', 'KeyW'), fr = Math.max(T('ArrowDown', 'KeyS'), T('Space'), dedo.b); // girando el móvil se acelera con su botón; con el volante de dedo, el gas va solo
+  const grados = tactil && !ent.dedo ? giroMovil() : null, girar = grados !== null; if (girar !== ent.girar) { ent.girar = girar; document.documentElement.classList.toggle('girar', girar); }
+  if (girar) { const v = deGrados(grados); if (v) { st = v; dig = false; } gas = Math.max(gas, dedo.a); }
+  else { if (dedo.x) { st = dedo.x; dig = false; } if (tactil && !gas) gas = dedo.b ? 0 : 1; }
   const L = mandos(); let p = null, m = null; ent.pad = ent.m = null;
   if (L.length) { // manda el último que se haya tocado
     for (const q of L) { const t = traduce(q); if (activo(t) && (elegido < 0 || q.index !== elegido && !L.some(z => z.index === elegido && activo(traduce(z))))) elegido = q.index; if (q.index === elegido) { p = q; m = t; } } if (!m) { p = L[0]; m = traduce(p); }
@@ -55,6 +87,8 @@ export function lee(dt) {
     // cruceta y palanca para los menús, con repetición al mantener
     const d = { arriba: m.arriba || m.y < -.6, abajo: m.abajo || m.y > .6, izq: m.izq || m.x < -.6, der: m.der || m.x > .6 }; for (const k of DIR) { if (!d[k]) { rep[k] = 0; continue; } const r = rep[k] || 0; if (!r) { cola.push(k); rep[k] = .42; } else if ((rep[k] = r - Math.min(dt, .04)) <= 0) { /* un tirón de la imagen no cuenta como dejarla pulsada */ cola.push(k); rep[k] = .11; } }
   }
+  // el teléfono que hace de mando: si no dice nada en medio segundo, se sueltan los pedales
+  if (performance.now() - lejos.t < 500) { const v = lejos.a === null ? 0 : deGrados(lejos.a); if (v && !st) { st = v; dig = false; } gas = Math.max(gas, lejos.g); fr = Math.max(fr, lejos.f); }
   ent.steer = cl(st, -1, 1); ent.gas = cl(gas, 0, 1); ent.brake = cl(fr, 0, 1); ent.digital = dig; return cola.length ? cola.splice(0) : NADA;
 }
 const NADA = [];

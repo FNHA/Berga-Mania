@@ -27,6 +27,20 @@ function dibujaAsfalto(base) { // 21 m de ancho por 24 m de largo; el verde guar
     g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(60,62,68,${r() * .5})`; const x = [47, w - 62, w / 2 - 6][i % 3]; g.fillRect(x + r() * 13, r() * h, 1 + r() * 3, 1 + r() * 5); }
   }, { aniso: 16 });
 }
+// tierra con sus rodadas, y hielo claro con vetas blancas
+function dibujaSuelo(sup) {
+  const r = azar(91 + sup); return lienzo(512, 512, (g, w, h) => {
+    g.fillStyle = sup === 1 ? '#8a5a32' : '#9fd4ee'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 90; i++) { const x = r() * w, y = r() * h, R = 16 + r() * 80, c = r() < .5 ? sup === 1 ? 'rgba(50,28,12,.22)' : 'rgba(40,110,170,.16)' : sup === 1 ? 'rgba(196,150,96,.18)' : 'rgba(255,255,255,.30)'; for (const oy of [-h, 0, h]) { const q = g.createRadialGradient(x, y + oy, 0, x, y + oy, R); q.addColorStop(0, c); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - R, y + oy - R, R * 2, R * 2); } }
+    if (sup === 1) {
+      for (const x of [.28, .41, .59, .72]) { const q = g.createLinearGradient((x - .05) * w, 0, (x + .05) * w, 0); q.addColorStop(0, 'rgba(40,20,8,0)'); q.addColorStop(.5, 'rgba(40,20,8,.55)'); q.addColorStop(1, 'rgba(40,20,8,0)'); g.fillStyle = q; g.fillRect((x - .05) * w, 0, .1 * w, h); }
+      for (let i = 0; i < 2600; i++) { g.fillStyle = r() < .5 ? 'rgba(214,176,128,.55)' : 'rgba(46,26,10,.5)'; g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
+    } else {
+      g.lineCap = 'round'; for (let i = 0; i < 46; i++) { let x = r() * w, y = r() * h, a = r() * 6.283; g.strokeStyle = `rgba(255,255,255,${.25 + r() * .5})`; g.lineWidth = .6 + r() * 1.8; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { a += (r() - .5) * 1.1; x += Math.cos(a) * 16; y += Math.sin(a) * 16; g.lineTo(x, y); } g.stroke(); }
+    }
+    g.fillStyle = 'rgba(242,246,250,.85)'; g.fillRect(23, 0, 7, h); g.fillRect(w - 30, 0, 7, h);
+  }, { aniso: 8 });
+}
 const dibujaBorde = T => lienzo(256, 32, (g, w, h) => { for (let i = 0; i < 2; i++) { g.fillStyle = T.borde[i]; g.fillRect(i * w / 2, 0, w / 2, h); } const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(0,0,0,.22)'); q.addColorStop(.3, 'rgba(255,255,255,.10)'); q.addColorStop(1, 'rgba(0,0,0,.16)'); g.fillStyle = q; g.fillRect(0, 0, w, h); });
 const dibujaMuro = T => lienzo(2048, 128, (g, w, h) => { // 32 m de valla: paneles, juntas, tornillos y flechas
   const N = 16, l = w / N, [a, b, c] = T.chapa; g.fillStyle = a; g.fillRect(0, 0, w, h);
@@ -72,7 +86,8 @@ export function hazPista(tr, T, alto) {
   // el color de cada neón se derrama en el asfalto que tiene al lado; de noche, mucho más
   const NEO = T.neon.map(x => ({ value: new THREE.Color(x) })), derrame = { uni: { uN0: NEO[0], uN1: NEO[1], uN2: NEO[2], uN3: NEO[3], uDer: { value: T.neonPiso } }, dec: 'uniform vec3 uN0,uN1,uN2,uN3;uniform float uDer;',
     luz: '{float e=abs(vU.x*2.-1.);if(e>.35){float w=.5+.5*sin(vU.y*24./90.);e*=e;e*=e;c+=(vU.x<.5?mix(uN0,uN1,w):mix(uN2,uN3,w))*(e*e*.55+e*.16)*uDer*(.35+b.g*3.);}}' };
-  { const M = new Masa(); cinta(M, [-H, 0], [H, 0], { vl: 24, partes: 2 }); pon(M, materia({ ...K, ...derrame,  map: asf, coche: true, brillo: T.faros ? [34, .30, .42] : [26, .20, .22] })); }
+  { const M = new Masa(); cinta(M, [-H, 0], [H, 0], { vl: 24, partes: 2, si: q => !q.sup }); pon(M, materia({ ...K, ...derrame,  map: asf, coche: true, brillo: T.faros ? [34, .30, .42] : [26, .20, .22] })); }
+  for (const sup of [1, 2]) { if (!pts.some(q => q.sup === sup)) continue; const M = new Masa(); cinta(M, [-H, 0], [H, 0], { vl: 24, partes: 2, si: q => q.sup === sup }); pon(M, materia({ ...K, ...derrame, map: fijo('suelo' + sup, () => dibujaSuelo(sup)), coche: true, brillo: sup === 2 ? [70, .75, .5] : [8, .04, .04] })); }
   { const M = new Masa(); for (const s of [-1, 1]) cinta(M, s < 0 ? [-H, .07] : [H - 1, .035], s < 0 ? [-H + 1, .035] : [H, .07], { vl: 6, tumbada: true }); pon(M, materia({ ...K, map: tex[0], coche: true, brillo: [50, .5, .25], encima: 1 })); }
   { const M = new Masa(); cinta(M, [-H - .35, 1.15], [-H, 0], { vl: 32, tumbada: true, v0: 1, v1: 0 }); cinta(M, [H, 0], [H + .35, 1.15], { vl: 32, tumbada: true }); pon(M, materia({ ...K, map: tex[1], coche: true, brillo: [60, .35, .12] })); }
   // canto y panza del tablero

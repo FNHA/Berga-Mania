@@ -1,5 +1,5 @@
 /* copia sin conexión del juego: se guarda entera la primera vez y se renueva sola con cada versión */
-const V = '5b1ce384', ID = 'carreritas', CACHE = ID + '-' + V, FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","juego.5a051d96.js","coche-datos.952cb625.js","sonido-datos.97248ef9.js","musica-datos.a67588c8.js","fotos-datos.14d1d288.js","ciudad-datos.3e46dd72.js"];
+const V = '4b3083e9', ID = 'carreritas', CACHE = ID + '-' + V, FILES = ["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","juego.262c6d37.js","coche-datos.952cb625.js","sonido-datos.97248ef9.js","musica-datos.a67588c8.js","fotos-datos.14d1d288.js","ciudad-datos.3e46dd72.js"];
 const avisa = m => self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then(cs => cs.forEach(c => c.postMessage(m)));
 let faena = null;
 const guarda = () => faena ||= (async () => {

@@ -29,6 +29,9 @@ export const E = {
   rpm: 11000, rel: [400, 370, 220, 160, 110, 85], sube: [0, .95, .9, .95, .95, 9], baja: [0, 0, .5, .57, .55, .6],
 };
 export const lado = mezcla(E.lado), gira = mezcla(E.gira), motor = escalon(E.motor), pared = escalon(E.pared), marchaAtras = mezcla(E.atras);
+/** Los otros suelos, como multiplicadores sobre el asfalto (medidos por la comunidad de Trackmania Nations): 1 tierra, 2 hielo.
+ *  `ag` agarre de cada rueda, `mo` empuje, `fr` tope de freno, `roza` resistencia extra al frenar. */
+export const SUP = [null, { ag: .25, mo: .9, fr: .4, roza: .1 }, { ag: 0, mo: .1, fr: 0, roza: 0 }];
 const modula = mezcla(E.carga), viento = mezcla(E.viento), giraF = mezcla(E.fondo.gira), ladoF = mezcla(E.fondo.lado);
 const KMH = 3.6, tope = (x, m) => x > m ? m : x < -m ? -m : x;
 
@@ -42,6 +45,10 @@ export const toque = v => E.puro ? 1 : Math.min(1, gira(v * KMH) / giraF(v * KMH
 export const cruceta = (v, h, sube = 9) => Math.min(1, (1.15 + Math.max(0, h - .1) * sube) * toque(v));
 /** Giro sostenido (rad/s) a fondo de volante, sin frenar. */
 export const giroMax = v => 2 * E.palanca * (E.puro ? gira : giraF)(v * KMH) / (4 * E.palanca * E.palanca * E.par * E.rigidez) * Math.sin(Math.min(1, v / E.despacio) * Math.PI / 2);
+
+/** Lo que el coche recuerda de un paso al siguiente. */
+/** Lo mismo sin el agarre de más del asfalto: es lo que gira el coche sobre tierra o hielo. */
+export const giroPuro = v => 2 * E.palanca * gira(v * KMH) / (4 * E.palanca * E.palanca * E.par * E.rigidez) * Math.sin(Math.min(1, v / E.despacio) * Math.PI / 2);
 
 /** Lo que el coche recuerda de un paso al siguiente. */
 export const nuevoEstado = () => ({ desl: [0, 0, 0, 0], traza: 0, rpm: 0, marcha: 1, modo: 0, espera: 0, embrague: 1, reversa: 0, turboT: 0, paredT: 0, frenoF: 0, exige: 0 });
@@ -78,15 +85,17 @@ const S = [0, 0, 0];
  * carga: fuerza que soporta cada rueda [di, dd, ti, td], o 0 si no toca; pega: agarre lateral según la inclinación; tira: tracción según la inclinación.
  * Devuelve [adelante, derecha, giro] como aceleraciones. No incluye la retención sin gas ni el muro (ver `retiene`).
  */
-export function fuerzas(e, vf, vd, wr, st, gas, freno, carga, dt, pega = 1, tira = 1) {
+export function fuerzas(e, vf, vd, wr, st, gas, freno, carga, dt, pega = 1, tira = 1, ruedas = null) {
   const suelo = carga[0] + carga[1] + carga[2] + carga[3] > 0; caja(e, vf, gas, freno, suelo, dt);
   S[0] = S[1] = S[2] = 0; if (!suelo) { e.traza = 0; e.exige = 0; e.frenoF = 0; return S; }
-  const kmh = vf * KMH, v = Math.hypot(vf, vd), libre = !E.puro && freno <= .1, max = (libre ? ladoF : lado)(kmh), giro = st * Math.asin(1 / (Math.abs(vf) * E.dir1 + E.dir0)), co = Math.cos(giro), si = Math.sin(giro);
+  // `ruedas`: el suelo que pisa cada una. El motor, el freno y el derrape mandan según la delantera izquierda
+  const sup = ruedas ? SUP[ruedas[0]] : null, ag = i => (ruedas && SUP[ruedas[i]]?.ag) ?? 1;
+  const kmh = vf * KMH, v = Math.hypot(vf, vd), libre = !sup && !E.puro && freno <= .1, max = (libre ? ladoF : lado)(kmh), giro = st * Math.asin(1 / (Math.abs(vf) * E.dir1 + E.dir0)), co = Math.cos(giro), si = Math.sin(giro);
   // --- cada rueda empuja contra su propio resbalón; si pide más que su tope, desliza y agarra bastante menos
   let algo = 0, pide = 0, sobra = 0, traza = 0, exige = 0, ax = 0, ay = 0, par = 0;
   for (let i = 0; i < 4; i++) {
     if (!(carga[i] > 0)) { e.desl[i] = 0; continue; }
-    const del = i < 2, u = del ? vd * co - vf * si : vd, q = -E.rigidez * u, m = max * pega * agarreDe(carga[i]) * (e.desl[i] ? (libre ? E.fondo.desliza : E.desliza) * (freno > .1 ? E.bloquea : 1) : 1);
+    const del = i < 2, u = del ? vd * co - vf * si : vd, q = -E.rigidez * u, m = max * ag(i) * pega * agarreDe(carga[i]) * (e.desl[i] ? (libre ? E.fondo.desliza : E.desliza) * (freno > .1 ? E.bloquea : 1) : 1);
     let f = q; e.desl[i] = 0; if (Math.abs(q) > m) { e.desl[i] = algo = 1; f = (1 - E.sobra) * (q > 0 ? m : -m) + E.sobra * q; }
     if (m > 0) exige = Math.max(exige, Math.abs(q) / m);
     ay += del ? f * co : f; if (del) ax -= f * si;
@@ -94,7 +103,7 @@ export function fuerzas(e, vf, vd, wr, st, gas, freno, carga, dt, pega = 1, tira
   // --- giro: manda el volante, y el propio resbalón de cada eje lo amortigua. Con el volante recto el giro se apaga y el rumbo se queda
   const ve = v < .7 ? 0 : v < E.despacio ? Math.sin(v / E.despacio * Math.PI / 2) : 1, al = e.reversa ? -1 : 1;
   for (const h of [E.palanca, -E.palanca]) {
-    const q = -E.rigidez * (vd + wr * h); if (Math.abs(q) > max) { pide += 2 * Math.abs(q); sobra += 2 * max; traza = 1; }
+    const q = -E.rigidez * (vd + wr * h); const tm = max * ag(h > 0 ? 0 : 2); if (Math.abs(q) > tm) { pide += 2 * Math.abs(q); sobra += 2 * tm; traza = 1; }
     par += 2 * h * (E.par * q + (h > 0 ? al * ve * st * (libre ? giraF : gira)(kmh) : 0));
   }
   // --- marcha atrás
@@ -103,16 +112,17 @@ export function fuerzas(e, vf, vd, wr, st, gas, freno, carga, dt, pega = 1, tira
   if (gas < .1 && freno < .1) e.reversa = vf > 0 || Math.abs(vf) < 2 ? 0 : 1;
   if (vf > 0 && e.turboT > 0) e.reversa = 0;
   // --- motor: pierde tracción cuanto más se cruza el coche, y no empuja mientras cambia de marcha
-  const pierde = sobra ? tope((pide - sobra) / sobra, 1) : 0, base = e.reversa ? marchaAtras(kmh) : motor(kmh);
-  const tiro = e.modo === 1 ? 0 : pierde * E.patina + (1 - pierde) * base;
+  const pierde = sobra ? tope((pide - sobra) / sobra, 1) : sup && traza ? 1 : 0, base = e.reversa ? marchaAtras(kmh) : motor(kmh);
+  const tiro = e.modo === 1 ? 0 : (pierde * E.patina + (1 - pierde) * base) * (sup ? sup.mo : 1);
   ax += (e.turboT > 0 ? E.turbo * base : 0) * tira + (e.reversa ? -freno : gas) * tiro * tira;
   // --- freno: al llegar a su tope bloquea las cuatro ruedas. En recto frena a tope; si además hay que girar, el coche se va deslizando hasta que se suelta
   let fr = 0; const va = Math.abs(vf), pisa = vf > 0 ? freno : gas > .1 ? gas : 0;
   if (pisa > 0 && va > 0 && !(e.reversa && vf <= 0 && !gas)) {
     fr = (E.freno1 * va + E.freno0) * pisa; for (const d of e.desl) if (d) fr *= E.porRueda;
-    const m = (vf > 0 ? E.freno : E.frenoAtras) * (algo ? 2 : 1); if (fr > m) { fr = m; traza = 1; e.desl[0] = e.desl[1] = e.desl[2] = e.desl[3] = 1; }
+    const m = (vf > 0 ? E.freno : E.frenoAtras) * (algo ? 2 : 1) * (sup ? sup.fr : 1); if (fr > m) { fr = m; traza = 1; e.desl[0] = e.desl[1] = e.desl[2] = e.desl[3] = 1; }
     fr = Math.min(fr, va / dt); ax -= Math.sign(vf) * fr * tira;
   }
+  if (sup?.roza && freno > .1 && vf > 6 && ruedas.every(x => SUP[x] === sup)) ax -= sup.roza * vf;
   e.traza = traza; e.exige = exige; e.frenoF = fr;
   S[0] = ax; S[1] = ay; S[2] = par * E.inercia; return S;
 }

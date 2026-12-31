@@ -15,6 +15,9 @@ const nombres = []; for (const [n, d] of [['juego.js', r.outputFiles[0].text], [
 }
 fs.writeFileSync('dist/index.html', html); fs.writeFileSync('dist/version.json', JSON.stringify({ juego: html.match(/juego\.([0-9a-f]{8})\.js/)[1] }));
 
+// la página del teléfono que hace de mando va suelta y entera en un solo archivo
+const mando = (await build({ ...op, entryPoints: ['src/mando.js'] })).outputFiles[0].text;
+fs.writeFileSync('dist/mando.html', fs.readFileSync('src/mando.html', 'utf8').replace('/*MANDO*/', () => mando.replace(/<\/script/gi, '<\\/script')));
 for (const n of ['192', '512', 'mask']) fs.copyFileSync(`src/icon-${n}.png`, `dist/icon-${n}.png`);
 fs.copyFileSync('src/manifest.webmanifest', 'dist/manifest.webmanifest');
 // copia sin conexión: lista de archivos y una versión que cambia si cambia cualquiera de ellos

@@ -35,6 +35,18 @@ jobs:
       - run: |
           python3 -m http.server 8190 >/dev/null 2>&1 &
           sleep 2; cd fuente/tests && node copas.mjs && node editor.mjs && node ultimo.mjs && node extras.mjs && DIST=../.. node sinred.mjs && DIST=../.. node ingolstadt.mjs
+  telefono:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: {URL: 'http://127.0.0.1:8190/'}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: cd fuente/tests && npm i --no-save playwright && npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8190 >/dev/null 2>&1 &
+          sleep 2; cd fuente/tests && node movil.mjs && node elim.mjs && node mando.mjs && SINRTC=1 node mando.mjs
   mando-windows:
     runs-on: windows-latest
     timeout-minutes: 25

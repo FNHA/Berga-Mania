@@ -7,5 +7,6 @@ export const COPAS = [
   { id: 'turbo', nombre: 'Copa Turbo', icono: '🔥', color: '#ff7a1a', nivel: 'Difícil', c: [18, 19, 9, 6, 20] },
   { id: 'nitro', nombre: 'Copa Nitro', icono: '🚀', color: '#2ea8ff', nivel: 'Muy difícil', c: [21, 22, 23, 10, 24] },
   { id: 'berga', nombre: 'Copa Berga', icono: '👑', color: '#ff3b6b', nivel: 'La más larga y la más dura', c: [25, 26, 27, 29, 28] },
+  { id: 'rally', nombre: 'Copa Rally', icono: '🧊', color: '#7fd8ff', nivel: 'Tierra y hielo', c: [30, 31, 32, 33, 34] },
 ];
 export const claves = q => q.c.map(i => 'f' + i);

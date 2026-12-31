@@ -3,13 +3,16 @@
 export const PUNTOS = [10, 6, 4, 3, 2, 1];
 /** Lo que se cuenta de cada piloto en toda la partida, para los premios del final. */
 export const cuentas = () => ({ v: 0, golpes: 0, fuera: 0, reinicios: 0, vueltas: 0, aire: 0, puestos: 0, justo: 0, justoA: '', sobra: 0 });
-export function nuevaPartida(nombres, { mapas = 3, gasolina = 120, modo = 'azar', sale = null } = {}) {
-  return { v: 1, mapas, gasolina, modo, sale, n: 0, jug: nombres.map((nombre, i) => ({ nombre, num: i + 1, puntos: 0, victorias: 0, oro: 0, suma: 0, st: cuentas() })), m: null };
+/** Con `elim`, al acabar cada mapa cae el último y la partida dura hasta que queda uno. `caido`: el mapa en el que cayó. */
+export const vivos = P => P.jug.map((_, i) => i).filter(i => !P.jug[i].caido);
+export function nuevaPartida(nombres, { mapas = 3, gasolina = 120, modo = 'azar', sale = null, elim = false } = {}) {
+  elim = elim && nombres.length > 1; if (elim) mapas = nombres.length - 1;
+  return { v: 1, mapas, gasolina, modo, sale, elim, n: 0, jug: nombres.map((nombre, i) => ({ nombre, num: i + 1, puntos: 0, victorias: 0, oro: 0, suma: 0, st: cuentas() })), m: null };
 }
 /** Prepara el mapa siguiente: depósitos llenos y se sale en el orden en que se acabó el anterior, el ganador primero
  *  (en el primer mapa, por orden de lista, o como acabó la partida anterior si es la revancha). */
 export function empiezaMapa(P) {
-  const o = P.m ? P.m.j.some(j => j.best != null) ? orden(P) : P.m.orden : P.sale || P.jug.map((_, i) => i); P.n++;
+  const o = (P.m ? P.m.j.some(j => j.best != null) ? orden(P) : P.m.orden : P.sale || P.jug.map((_, i) => i)).filter(i => !P.jug[i].caido); P.n++;
   P.m = { orden: o, cur: -1, lider: -1, listo: false, j: P.jug.map(() => ({ fuel: P.gasolina, best: null, cp: null, vueltas: 0, salidas: 0, salto: 0 })) }; return P.m;
 }
 /** Depósito de este mapa: el elegido y, si la vuelta es larga, más, para que den casi tantas vueltas como en uno corto. `vuelta`: segundos de la casa. */
@@ -32,14 +35,19 @@ export function acaba(P, t, cp) {
   return { t, antes, mejora, lider, eraLider: L === i, ref, dif: ref == null ? null : Math.round((t - ref) * 1000) / 1000, puesto: puesto(P, i) };
 }
 export function seca(P) { P.m.j[P.m.cur].fuel = 0; }
-export const orden = P => P.jug.map((_, i) => i).sort((a, b) => (P.m.j[a].best ?? 1e9) - (P.m.j[b].best ?? 1e9) || (a === P.m.lider ? -1 : b === P.m.lider ? 1 : 0) || a - b);
+export const orden = P => P.jug.map((_, i) => i).filter(i => !(P.jug[i].caido < P.n)).sort((a, b) => (P.m.j[a].best ?? 1e9) - (P.m.j[b].best ?? 1e9) || (a === P.m.lider ? -1 : b === P.m.lider ? 1 : 0) || (P.elim ? P.m.orden.indexOf(a) - P.m.orden.indexOf(b) : a - b));
 export const puesto = (P, i) => orden(P).indexOf(i) + 1;
 /** Reparte los puntos del mapa. Sin tiempo no se puntúa. */
 export function cierraMapa(P, oro = 0) {
-  if (P.m.cerrado) return orden(P); P.m.cerrado = true; const o = orden(P); o.forEach((i, k) => { const j = P.jug[i], b = P.m.j[i].best; j.ult = 0; if (b == null) return; j.ult = PUNTOS[k] ?? 1; j.puntos += j.ult; j.suma += b; j.hechos = (j.hechos || 0) + 1; if (k === 0) j.victorias++; if (oro && b <= oro) j.oro++; }); return o;
+  if (P.m.cerrado) return orden(P); P.m.cerrado = true; const o = orden(P); o.forEach((i, k) => { const j = P.jug[i], b = P.m.j[i].best; j.ult = 0; if (b == null) return; j.ult = PUNTOS[k] ?? 1; j.puntos += j.ult; j.suma += b; j.hechos = (j.hechos || 0) + 1; if (k === 0) j.victorias++; if (oro && b <= oro) j.oro++; });
+  // cae el último; sin vuelta acabada es el peor y, si hay varios así, el que salía más atrás. Si nadie ha acabado, no cae nadie
+  if (P.elim && o.some(i => P.m.j[i].best != null)) { P.jug[o[o.length - 1]].caido = P.n; }
+  return o;
 }
-export const final = P => P.jug.map((_, i) => i).sort((a, b) => P.jug[b].puntos - P.jug[a].puntos || P.jug[b].victorias - P.jug[a].victorias || P.jug[b].oro - P.jug[a].oro || P.jug[a].suma - P.jug[b].suma || a - b);
-export const quedan = P => P.n < P.mapas;
+/** El que ha caído en el mapa que se acaba de cerrar, o -1. */
+export const cae = P => P.elim ? P.jug.findIndex(q => q.caido === P.n) : -1;
+export const final = P => P.jug.map((_, i) => i).sort((a, b) => (P.elim ? (P.jug[b].caido || 1e9) - (P.jug[a].caido || 1e9) : 0) || P.jug[b].puntos - P.jug[a].puntos || P.jug[b].victorias - P.jug[a].victorias || P.jug[b].oro - P.jug[a].oro || P.jug[a].suma - P.jug[b].suma || a - b);
+export const quedan = P => P.elim ? vivos(P).length > 1 : P.n < P.mapas;
 
 /** Premios de la partida: hasta `n`, y mientras se pueda cada uno a un piloto distinto. Devuelve [{ i, icono, nombre, texto }]. */
 export function premios(P, n = 4) {

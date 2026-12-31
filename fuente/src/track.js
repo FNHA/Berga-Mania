@@ -64,7 +64,7 @@ export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
   const pts = [], bordes = [];
   let p = p0, yaw = yaw0, pz = 0;
   const fwd = y => [Math.sin(y), 0, Math.cos(y)], der = y => [-Math.cos(y), 0, Math.sin(y)];
-  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, vuela: 0, roll: 0, cv: 0, w: 0, pz, ...o });
+  const push = (pos, o) => pts.push({ p: pos, bank: 0, up: null, gap: 0, boost: 0, loop: 0, rampa: 0, malla: 0, vuela: 0, sup: 0, roll: 0, cv: 0, w: 0, pz, ...o });
   layout.forEach(([k, a, b, c], idx) => {
     bordes.push(pts.length); pz = idx;
     if (k === 'V') { const R = calle(b); for (const q of R) push(q.p, { w: q.w }); p = R.at(-1).p; return; }
@@ -73,7 +73,7 @@ export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
       for (let i = 0; i < n; i++) {
         const t = i / n; let h = k === 'R' ? dy * t * t : k === 'L' ? dy * (2 * t - t * t) : k === 'G' ? dy * t + Math.sin(Math.PI * t) * joroba : dy * sm5(t);
         if (o.baches) h += o.alto * .2 * (1 - Math.cos(2 * Math.PI * o.baches * t)) * sm5(clamp(Math.min(t, 1 - t) * o.baches, 0, 1));
-        push(add(add(p0, f, L * t), [0, 1, 0], h), { gap: k === 'G' ? 1 : 0, boost: o.turbo || 0, rampa: k === 'R' || k === 'L' ? 1 : 0, malla: k === 'G' || k === 'L' && L * t < 84 || k === 'R' && t > .7 ? 1 : 0 });
+        push(add(add(p0, f, L * t), [0, 1, 0], h), { gap: k === 'G' ? 1 : 0, boost: o.turbo || 0, sup: o.sup || 0, rampa: k === 'R' || k === 'L' ? 1 : 0, malla: k === 'G' || k === 'L' && L * t < 84 || k === 'R' && t > .7 ? 1 : 0 });
       }
       p = add(add(p0, f, L), [0, 1, 0], dy);
     } else if (k === 'C') {
@@ -84,7 +84,7 @@ export function recorre(layout, y0, p0 = [0, y0, 0], yaw0 = 0) {
       let q = p, y = yaw;
       for (let i = 0; i < n; i++) {
         const t = i / n;
-        push([q[0], y0p + (o.dy || 0) * sm5(t), q[2]], { boost: o.turbo || 0, bank: sg * fi * (.5 - .5 * Math.cos(Math.PI * clamp(Math.min(t, 1 - t) * L / Lt, 0, 1))) });
+        push([q[0], y0p + (o.dy || 0) * sm5(t), q[2]], { boost: o.turbo || 0, sup: o.sup || 0, bank: sg * fi * (.5 - .5 * Math.cos(Math.PI * clamp(Math.min(t, 1 - t) * L / Lt, 0, 1))) });
         for (let j = 0; j < m; j++) { const tt = (i + (j + .5) / m) / n, dk = sg * kur(tt) * h / m; y -= dk / 2; q = add(q, fwd(y), h / m); y -= dk / 2; }
       }
       yaw = y; p = [q[0], y0p + (o.dy || 0), q[2]];
@@ -134,7 +134,7 @@ export function buildTrack(layout = LAYOUT, y0 = 14) {
   for (let i = 1; i < N; i++) { const q = pts[i]; if (q.loop || q.vuela || q.gap || q.ku > -.0026 || Math.abs(q.kr) > .002) continue; const u = 110 / Math.hypot(1, q.t[1]); let y = q.p[1], vy = u * q.t[1]; for (let j = i; j < i + 160 && (abierta || j < N); j++) { const a = W(j), dt = a.len / u; if (a.loop) break; y += vy * dt; vy -= 25 * dt; a.vuela = 1; if (j > i + 6 && y <= W(j + 1).p[1]) { for (let k = 1; k < 6; k++) W(j + k).vuela = 1; break; } } }
   const im = layout.findIndex(l => l[2] && l[2].meta), tr = { pts, length: s, N, layout, bordes, abierta, y0, half: layout[0][0] === 'V' ? 6 : layout[0][2]?.ancho || HALF, calle: !!layout[0][2]?.calle, frena: !!(layout[0][2]?.frena || layout[0][2]?.calle), // las calles son más estrechas que la pista de siempre
     error: abierta ? 0 : Math.hypot(...sub(fin, [0, y0, 0])) };
-  for (const q of pts) q.w ||= tr.half; pts.forEach((q, i) => { q.dw = (W(i + 1).w - W(i - 1).w) / (W(i - 1).len + q.len); }); // medio ancho en cada punto y lo que se abre o se cierra
+  tr.conSup = pts.some(q => q.sup); for (const q of pts) q.w ||= tr.half; pts.forEach((q, i) => { q.dw = (W(i + 1).w - W(i - 1).w) / (W(i - 1).len + q.len); }); // medio ancho en cada punto y lo que se abre o se cierra
   tr.s0 = abierta ? 26 : 6; tr.meta = !abierta ? s : layout[im][0] === 'V' ? layout[im][2].meta : pts[bordes[im]].s;
   // controles: repartidos y nunca en un salto ni en el looping
   const fijos = layout[0][2]?.cps; if (fijos) { tr.cps = fijos.map(c => c[0]); tr.nombres = fijos.map(c => c[1]); return tr; } // controles puestos a mano, con nombre

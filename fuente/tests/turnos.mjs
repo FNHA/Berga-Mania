@@ -19,4 +19,15 @@ for (let n = 1; n <= 16; n++) for (let rep = 0; rep < 60; rep++) {
 // Caso a mano: el último repite hasta adelantar, y al quedarse seco corre el siguiente por la cola.
 { const P = T.nuevaPartida(['Ana', 'Luis', 'Eva'], { gasolina: 200 }); T.empiezaMapa(P); const corre = (q, t) => { const i = T.siguiente(P); prueba(i === q, `toca ${q} y sale ${i}`); T.sale(P); P.m.j[i].fuel -= t; T.acaba(P, t, []); };
   corre(0, 30); corre(1, 31); corre(2, 33); corre(2, 32); prueba(T.presa(P, 2) === 1, 'presa de Eva'); corre(2, 30.5); corre(1, 34); prueba(T.presa(P, 1) === 2, 'presa de Luis'); corre(1, 30.2); corre(2, 35); P.m.j[2].fuel = 0; corre(1, 29); corre(0, 36); }
+// Eliminación: cae uno por mapa (si alguien acaba), el que ha caído no vuelve a correr y gana el último en pie
+for (let n = 2; n <= 16; n++) for (let rep = 0; rep < 40; rep++) {
+  const P = T.nuevaPartida(Array.from({ length: n }, (_, i) => 'J' + i), { gasolina: 90, elim: true }); let mapas = 0;
+  while (T.quedan(P) && mapas < 60) {
+    mapas++; const antes = T.vivos(P); const m = T.empiezaMapa(P); prueba(String([...m.orden].sort()) === String([...antes].sort()), 'elim: en la salida no están justo los vivos'); const nadie = r() < .1; let k = 0;
+    for (let i; (i = T.siguiente(P)) >= 0 && k++ < 3000;) { prueba(!P.jug[i].caido, 'elim: corre un eliminado'); T.sale(P); const j = m.j[i]; if (nadie || r() < .1) { T.seca(P); continue; } const t = 24 + r() * 9; j.fuel = Math.max(0, j.fuel - t); T.acaba(P, t, []); }
+    const o = T.cierraMapa(P), q = T.cae(P); prueba(o.length === antes.length, 'elim: la clasificación del mapa tiene a todos los que corrían');
+    if (o.some(i => m.j[i].best != null)) { prueba(q >= 0 && T.vivos(P).length === antes.length - 1, 'elim: tiene que caer uno'); prueba(q === o[o.length - 1], 'elim: cae el último'); } else prueba(q < 0, 'elim: sin tiempos no cae nadie');
+  }
+  const f = T.final(P); prueba(T.vivos(P).length === 1 && f[0] === T.vivos(P)[0], 'elim: gana el que queda'); prueba(f.every((i, k) => k < 2 || P.jug[f[k - 1]].caido > P.jug[i].caido), 'elim: final por orden de caída');
+}
 console.log(`turnos: ${turnos} (${seguidos} seguidos del mismo), fallos ${malos}`); process.exit(malos ? 1 : 0);

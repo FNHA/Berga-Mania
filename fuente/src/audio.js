@@ -25,13 +25,14 @@ function monta() {
   M.goma = gain(0); M.gomaF = filtro('bandpass', 1300, .5, M.goma); M.gomaS = bucle('goma', M.gomaF); M.gomaS.connect(M.goma);
   M.viento = gain(0); noise(.5).connect(M.vientoF = filtro('bandpass', 500, .5, M.viento));
   M.muro = gain(0); { const f = filtro('bandpass', 1900, .7, M.muro); noise(.8).connect(f); const f2 = filtro('bandpass', 620, 2.5, M.muro); noise(.33).connect(f2); }
+  M.tierra = gain(0); noise(.6).connect(filtro('bandpass', 720, .5, M.tierra)); M.hielo = gain(0); noise(1.1).connect(filtro('highpass', 3200, .7, M.hielo));
   M.rodar = gain(0); noise(.22).connect(filtro('lowpass', 260, .4, M.rodar));
   M.adoq = gain(0); { const am = gain(.5, M.adoq); noise(.3).connect(filtro('bandpass', 190, .6, am)); M.adoqO = osc('triangle', 30, gain(.5, am.gain)); } listo = true; // el traqueteo del adoquín: un golpe por piedra
 }
 const cl = (x, a, b) => x < a ? a : x > b ? b : x;
 export function engine(e) {
   if (anota('engine', e) || !listo) return; const t = ac.currentTime, pon = (p, v, k = .04) => p.setTargetAtTime(v, t, k);
-  if (!e) { pon(M.sal.gain, 0, .09); for (const g of [M.goma, M.viento, M.muro, M.rodar, M.adoq]) pon(g.gain, 0, .06); return; }
+  if (!e) { pon(M.sal.gain, 0, .09); for (const g of [M.goma, M.viento, M.muro, M.rodar, M.adoq, M.tierra, M.hielo]) pon(g.gain, 0, .06); return; }
   const en = e.parado ? (e.gas ? .62 + .05 * Math.sin(t * 31) : .05) : cl(e.rpm || 0, 0, 1); let rpm = 1300 + en * 7600; if (e.v < 3 && !e.parado) rpm = Math.max(rpm, 1300 + 2600 * e.gas);
   M.rpm += (rpm - M.rpm) * .35; M.gas += ((e.cambio > 0 ? .12 : e.gas) - M.gas) * .3; rpm = M.rpm;
   for (const [L, w] of [[M.on, Math.sqrt(M.gas)], [M.off, Math.sqrt(1 - M.gas) * .75]]) for (let i = 0; i < L.length; i++) {
@@ -39,9 +40,10 @@ export function engine(e) {
     pon(a.g.gain, k * w, .025); pon(a.s.playbackRate, cl(rpm / a.r, .5, 2), .025);
   }
   const vo = e.vol ?? 1; pon(M.sal.gain, (.34 + .22 * M.gas + .08 * rpm / 9000) * vo); pon(M.tono.frequency, 3200 + 7000 * M.gas);
-  const c = cl(e.chirria || 0, 0, 1); pon(M.goma.gain, c > .12 ? .16 + .36 * c : 0, .05); pon(M.gomaS.playbackRate, .82 + .16 * c + .12 * cl(e.v / 80, 0, 1), .08);
+  const c = e.sup ? 0 : cl(e.chirria || 0, 0, 1); pon(M.goma.gain, c > .12 ? .16 + .36 * c : 0, .05); pon(M.gomaS.playbackRate, .82 + .16 * c + .12 * cl(e.v / 80, 0, 1), .08);
   const v = cl(e.v / 95, 0, 1.2); pon(M.viento.gain, (v * v * .30 + (e.aire ? .06 : 0)) * vo, .1); pon(M.vientoF.frequency, 350 + 900 * v, .1); pon(M.rodar.gain, e.aire ? 0 : v * .30 * vo + (e.borde ? .30 * (.55 + .45 * Math.sign(Math.sin(t * cl(e.v, 12, 60) * 1.7))) : 0), e.borde ? .012 : .06);
   pon(M.adoq.gain, e.aire ? 0 : (e.adoq || 0) * cl(e.v / 14, 0, 1) * .40 * vo, .05); pon(M.adoqO.frequency, cl(e.v / .36, 10, 95), .05);
+  const rueda = e.aire ? 0 : cl(e.v / 25, 0, 1) * (.6 + .5 * cl(e.chirria || 0, 0, 1)) * vo; pon(M.tierra.gain, e.sup === 1 ? .34 * rueda : 0, .06); pon(M.hielo.gain, e.sup === 2 ? .13 * rueda : 0, .06);
   pon(M.muro.gain, e.raspa > .5 && e.v > 5 ? .28 + .25 * v : 0, .03);
 }
 const una = (k, vol, rate = 1) => { if (!listo) return; const s = ac.createBufferSource(); s.buffer = buf; s.playbackRate.value = rate; s.connect(gain(vol)); s.start(0, idx[k][0], idx[k][1]); };
