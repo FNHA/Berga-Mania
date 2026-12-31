@@ -36,10 +36,11 @@ const $ = s => document.querySelector(s), clamp = (x, a, b) => x < a ? a : x > b
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } }, save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
 const fmt = t => t == null ? '--.---' : t.toFixed(3), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])), dif = d => (Math.abs(d) < .0005 ? '±' : d < 0 ? '−' : '+') + Math.abs(d).toFixed(3);
 const cfg = Object.assign({ names: ['Jugador 1', 'Jugador 2'], fuel: 120, maps: 3, modo: 'azar', tema: 'todos', circ: 0, quality: 'auto', music: true, sombra: 'todos', sv: 0, giro: 'maxima', pil: {}, vm: 2, ve: 2, borde: 0, fps: 0, pide: {}, resto: 'sorpresa', ritmo: 'sorpresa', mapita: 0, copa: 0, fav: [], sel: [], elim: 0, dedo: 0 }, load('ca.cfg', {}));
-// el volante: [nombre, recorrido de la palanca con el que ya va a tope, lo deprisa que cierra la cruceta al mantenerla]. El coche da lo mismo con todos
-const GIRO = { normal: ['Normal', .87, 3.7], alta: ['Alta', .6, 6], maxima: ['Máxima', .45, 9] }; let subeCruz = 9, cruz = 0, cruzD = 0;
+// el volante: [nombre, recorrido de la palanca con el que ya va a tope, lo deprisa que cierra la cruceta al mantenerla, lo blanda que es la palanca cerca del centro,
+// lo que gira un toque de cruceta]. El coche da lo mismo con todos: a fondo, o manteniendo la cruceta, todos llegan al giro máximo
+const GIRO = { muybaja: ['Muy baja', 1, 1.2, 2, .65], baja: ['Baja', 1, 2.2, 1.45, .9], normal: ['Normal', .87, 3.7, 1, 1.15], alta: ['Alta', .6, 6, 1, 1.15], maxima: ['Máxima', .45, 9, 1, 1.15] }; let suave = 1, toca = 1.15, subeCruz = 9, cruz = 0, cruzD = 0;
 /** Lo que se pide al volante. Con la palanca, `curva`. Con cruceta o teclas, un toque gira como el coche de referencia y, si se mantiene, va cerrando más. */
-function volante(dt) { const v = C ? C.vel : 0, d = ent.digital ? Math.sign(ent.steer) : 0; cruz = d && d === cruzD ? cruz + dt : 0; cruzD = d; return d ? d * cruceta(v, cruz, subeCruz) : curva(ent.steer, v); }
+function volante(dt) { const v = C ? C.vel : 0, d = ent.digital ? Math.sign(ent.steer) : 0; cruz = d && d === cruzD ? cruz + dt : 0; cruzD = d; return d ? d * cruceta(v, cruz, subeCruz, toca) : curva(Math.sign(ent.steer) * Math.abs(ent.steer) ** suave, v); }
 if (!(cfg.sv >= 2)) cfg.sombra = 'todos'; // quien ya había jugado también estrena las sombras de todos
 if (!(cfg.sv >= 3)) cfg.giro = 'maxima'; // y el giro más vivo
 if (cfg.modo === 'fijos') { cfg.modo = 'copas'; cfg.copa = Math.max(0, COPAS.findIndex(q => q.c.includes(cfg.circ))); } // «Los 12» son ahora las copas
@@ -359,7 +360,7 @@ function fichaMapa() {
 function coloca() { rep.quita(); C = F.newCar(tr); ajustaPiloto(); rec = []; recT = 0; cpN = 0; cps = []; ultCp = null; ventaja = 0; veloA = 0; avisado = false; VES = quienesVan(); planta(); }
 const enCurso = () => P && !P.prueba && P.m?.cur >= 0 && /run|count|result|ready/.test(state);
 /** Pone el giro y la cámara de quien conduce. */
-function ajustaPiloto() { if (!C) return; const n = P && !P.prueba && P.m?.cur >= 0 ? quien().nombre : '', g = GIRO[giroDe(n)]; ent.tope = g[1]; subeCruz = g[2]; if (n) cam.modo = cfg.pil[n]?.cam ? 1 : 0; }
+function ajustaPiloto() { if (!C) return; const n = P && !P.prueba && P.m?.cur >= 0 ? quien().nombre : '', g = GIRO[giroDe(n)]; ent.tope = g[1]; subeCruz = g[2]; suave = g[3]; toca = g[4]; if (n) cam.modo = cfg.pil[n]?.cam ? 1 : 0; }
 const viste = () => car.viste(pinta(quien()), quien().num, null, estilo(cfg, quien().nombre));
 /** Decide quién conduce. Si repite el mismo, sale sin más preguntas. */
 function turno() { T.llena(P, mapa.casa.t); const a = P.m.cur, i = T.siguiente(P); fin = null; if (i < 0) return finMapa(); guardaPartida(); if (P.prueba || i === a && P.m.j[i].salidas) { coloca(); viste(); return sal(1.2); } listo(); }

@@ -65,7 +65,7 @@ Circuito urbano de 2,8 km por las calles de verdad, a tamaño real y sin caminos
 ## Volante: los mapas 🟢 se corren a fondo
 El coche de referencia gira 48° por segundo a 400 km/h, y así las curvas de estos mapas no se pueden tomar sin frenar. Por eso, con el freno suelto, este gira hasta 145° por segundo también a tope de velocidad y agarra algo más (`E.fondo` en `src/fuerzas.js`): lo difícil es dosificar el volante. En llano se queda en unos 390 km/h (`E.viento`).
 - Palanca (`curva`): cerca del centro responde como siempre y el giro de más está al final del recorrido. Cruceta y teclas (`cruceta`): un toque gira como el coche de referencia y, si se mantiene, llega a tope en tres décimas.
-- El ajuste Normal, Alta o Máxima cambia cuánto hay que mover la palanca para llegar a tope y lo deprisa que cierra la cruceta. El coche puede lo mismo con los tres.
+- El ajuste de giro tiene cinco niveles: Muy baja, Baja, Normal, Alta y Máxima. Los dos bajos hacen la palanca más blanda cerca del centro y la cruceta más lenta. Con todos se puede llegar al giro máximo.
 - `node tests/gasafondo.mjs` corre los circuitos 🟢 sin soltar el gas ni frenar: con la trazada buena, con pilotos que tienen reflejos y pulso de persona (`lab/manos.mjs`) y solo con la cruceta (`lab/cruceta.mjs`, `lab/reactivo.mjs`).
 
 ## Sin ayudas

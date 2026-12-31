@@ -42,7 +42,7 @@ export function curva(q, v) { const x = v * KMH, a = x < 100 ? 1 : x > 400 ? .5 
 /** Parte del volante que gira lo mismo que el coche de referencia: la medida de un toque de cruceta. */
 export const toque = v => E.puro ? 1 : Math.min(1, gira(v * KMH) / giraF(v * KMH));
 /** De la cruceta (o las teclas) al volante, tras `h` segundos pulsada: un toque gira como el coche de referencia y, al mantenerla, cierra enseguida hasta el tope, `sube` veces por segundo. */
-export const cruceta = (v, h, sube = 9) => Math.min(1, (1.15 + Math.max(0, h - .1) * sube) * toque(v));
+export const cruceta = (v, h, sube = 9, base = 1.15) => Math.min(1, (base + Math.max(0, h - .1) * sube) * toque(v));
 /** Giro sostenido (rad/s) a fondo de volante, sin frenar. */
 export const giroMax = v => 2 * E.palanca * (E.puro ? gira : giraF)(v * KMH) / (4 * E.palanca * E.palanca * E.par * E.rigidez) * Math.sin(Math.min(1, v / E.despacio) * Math.PI / 2);
 
