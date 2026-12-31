@@ -30,7 +30,7 @@ vU=uv;
 vec4 w=modelMatrix*vec4(p,1.);vW=w.xyz;vN=mat3(modelMatrix)*n;vS=(uMSombra*vec4(vW+normalize(vN)*.12,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*w;}`;
 const FRAG = `
 precision highp sampler2DShadow;
-uniform samplerCube uCielo;uniform float uCieloK,uSombraK,uTexel,uSolC;uniform sampler2DShadow uSombra;uniform float uDis,uBarro,uHielo;uniform vec3 uSol,uLuz,uPiso,uNorte,uAc,uCol[18],uEmi[18];uniform vec4 uMat[18];
+uniform samplerCube uCielo;uniform float uCieloK,uSombraK,uTexel,uSolC;uniform sampler2DShadow uSombra;uniform float uDis;uniform vec3 uSol,uLuz,uPiso,uNorte,uAc,uCol[18],uEmi[18];uniform vec4 uMat[18];
 varying vec3 vN,vW,vP,vL,vS;varying float vA;flat varying int vI;
 #ifdef DIBUJO
 uniform sampler2D uMap;varying vec2 vU;
@@ -41,7 +41,6 @@ uniform vec3 uHalo;uniform float uVelo;
 float ln(float d){return clamp(.5-d/max(fwidth(d),1e-5),0.,1.);}
 vec3 cie(vec3 d,float l){vec3 c=textureLod(uCielo,vec3(-d.x,d.yz),l).rgb*uCieloK;return mix(c,uPiso,smoothstep(.10+l*.03,-.10-l*.03+.0001,dot(d,uNorte)));}
 float azar3(vec3 p){return fract(sin(dot(p,vec3(12.99,78.23,37.72)))*43758.55);}
-float grano(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(azar3(i),azar3(i+vec3(1,0,0)),f.x),mix(azar3(i+vec3(0,1,0)),azar3(i+vec3(1,1,0)),f.x),f.y),mix(mix(azar3(i+vec3(0,0,1)),azar3(i+vec3(1,0,1)),f.x),mix(azar3(i+vec3(0,1,1)),azar3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float ggx(float nh,float a){float d=nh*nh*(a*a-1.)+1.;return a*a/(3.1416*d*d);}
 void main(){
  if(vI>12){
@@ -69,10 +68,6 @@ void main(){
  else if(vI==12){float r=length(vP.yz),x=abs(vP.x),e=1.-smoothstep(.0,.0015+fwidth(r),abs(r-.326)-.0065);c=mix(c,vec3(1.,.75,0.),e*step(.12,x)*.95);if(r>.36){float s=1.-smoothstep(.0,.004+fwidth(x),abs(mod(x,.075)-.0375)-.004);c*=1.-.7*s*step(x,.13);}}
  #endif
  #endif
- // barro y escarcha: suben desde abajo y por detrás según se va rodando por tierra o hielo
- if(vI<13&&uBarro+uHielo>.01){float g=grano(vP*7.)*.65+grano(vP*26.)*.35,bajo=1.-smoothstep(.2,1.1,vP.y)+.35*step(vP.z,-1.3);
-  float b=smoothstep(1.25-uBarro,1.4-uBarro,g+bajo*.55)*step(.01,uBarro),h=smoothstep(1.-uHielo,1.9-uHielo,g*.6+bajo*.55)*step(.01,uHielo)*.8;
-  c=mix(c,vec3(.11,.055,.018)*(.7+.6*g),b);m=mix(m,vec4(0.,.85,0.,1.),b);c=mix(c,vec3(.62,.74,.85),h);m=mix(m,vec4(.1,.55,.4,.2),h);}
  float nv=max(abs(dot(N,V)),.02),nl=max(dot(N,uSol),0.),s=1.;
  #ifdef VELADO
  // a medio transparentar no se aprecia el detalle: luz del cielo, sol con una sola lectura de sombra y un reflejo
@@ -116,8 +111,8 @@ function tinta(uCol, uAc, color, acento, uMat, uDis, est) {
 }
 /** Coche de un rival. `velo(a)`: 1 es macizo; por debajo se transparenta, para no tapar la vista al echarse encima. */
 export function cocheRival() {
-  const g = mallas(), root = new THREE.Group(), uAc = { value: new THREE.Color(1, 1, 1) }, uCol = { value: MAT.map(m => new THREE.Color(m[0])) }, uVelo = { value: 1 }, uHalo = { value: new THREE.Color() }, uMap = { value: null }, uMat = { value: brillos() }, uDis = { value: 0 }, uBarro = { value: 0 }, uHielo = { value: 0 }; root.position.set(0, -HC, Z0);
-  const mat = (def, o = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uEmi: comunes().uEmi, uMat, uDis, uBarro, uHielo, uAc, uCol, uVelo, uHalo, uMap }, defines: { ESC: g.e.toFixed(4), RIVAL: 1, ...def }, side: THREE.DoubleSide, ...o }), VE = { transparent: true, depthWrite: false };
+  const g = mallas(), root = new THREE.Group(), uAc = { value: new THREE.Color(1, 1, 1) }, uCol = { value: MAT.map(m => new THREE.Color(m[0])) }, uVelo = { value: 1 }, uHalo = { value: new THREE.Color() }, uMap = { value: null }, uMat = { value: brillos() }, uDis = { value: 0 }; root.position.set(0, -HC, Z0);
+  const mat = (def, o = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uEmi: comunes().uEmi, uMat, uDis, uAc, uCol, uVelo, uHalo, uMap }, defines: { ESC: g.e.toFixed(4), RIVAL: 1, ...def }, side: THREE.DoubleSide, ...o }), VE = { transparent: true, depthWrite: false };
   const fondo = def => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: 'void main(){gl_FragColor=vec4(0.);}', uniforms: { uMSombra: U.uMSombra }, defines: { ESC: g.e.toFixed(4), RIVAL: 1, ...def }, side: THREE.DoubleSide, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
   const mC = [mat({}), mat({ VELADO: 1 }, VE)], mR = [mat({ RUEDA: 1 }), mat({ RUEDA: 1, VELADO: 1 }, VE)], mD = mat({ DIBUJO: 1, VELADO: 1 }, { ...VE, polygonOffset: true, polygonOffsetFactor: -2 });
   const pon = x => { x.frustumCulled = false; root.add(x); return x; }, M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), EU = new THREE.Euler(), PV = new THREE.Vector3(), SV = new THREE.Vector3();
@@ -133,8 +128,8 @@ export function cocheRival() {
 const DORSALES = {}, dorsalDe = num => DORSALES[num] ||= lienzo(256, 256, g => { g.clearRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 128, 122, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#111'; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = 'italic 900 160px Titulos,"Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(num), 124, 138, 190); });
 export function makeCar() {
   const g = mallas(), root = new THREE.Group(), body = new THREE.Group(); body.position.set(0, -HC, Z0); root.add(body);
-  const uAc = { value: new THREE.Color(1, 1, 1) }, uCol = { value: MAT.map(m => new THREE.Color(m[0])) }, uMat = { value: brillos() }, uDis = { value: 0 }, uBarro = { value: 0 }, uHielo = { value: 0 }, uEmi = { value: MAT.map(() => new THREE.Color(0, 0, 0)) }, E = uEmi.value;
-  const mat = (def = {}, o = {}, uni = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uAc, uCol, uMat, uEmi, uDis, uBarro, uHielo, ...uni }, defines: { ESC: g.e.toFixed(4), ...def }, ...o }); return m; };
+  const uAc = { value: new THREE.Color(1, 1, 1) }, uCol = { value: MAT.map(m => new THREE.Color(m[0])) }, uMat = { value: brillos() }, uDis = { value: 0 }, uEmi = { value: MAT.map(() => new THREE.Color(0, 0, 0)) }, E = uEmi.value;
+  const mat = (def = {}, o = {}, uni = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uAc, uCol, uMat, uEmi, uDis, ...uni }, defines: { ESC: g.e.toFixed(4), ...def }, ...o }); return m; };
   const pon = (geo, m, orden = -1, padre = body) => { const x = new THREE.Mesh(geo[1], m); x.renderOrder = orden; x.frustumCulled = false; x.geos = geo; padre.add(x); return x; };
   const cuerpo = pon(g.cuerpo, [mat(), mat({}, { side: THREE.DoubleSide })]), uR = { value: lienzo(1024, 152, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'italic 900 132px Titulos,"Arial Black",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BERGA-MANIA', w / 2, h / 2 + 8, w - 20); }) }, uD = { value: null }, T = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 };
   const rot = pon(g.rotulo, mat({ DIBUJO: 1 }, T, { uMap: uR }), 1), dor = pon(g.dorsal, mat({ DIBUJO: 1 }, T, { uMap: uD }), 1);
@@ -150,13 +145,11 @@ export function makeCar() {
     root, body,
     detalle(v) { if (v === fino) return; fino = v; for (const m of mallasDe) m.geometry = m.geos[v ? 0 : 1]; },
     viste(color, num, acento, est) {
-      tinta(uCol, uAc, color, acento, uMat, uDis, est); uD.value = dorsalDe(num); uBarro.value = uHielo.value = 0;
+      tinta(uCol, uAc, color, acento, uMat, uDis, est); uD.value = dorsalDe(num);
     },
     calor: 0,
     // e: {comp[4], delta, vel, brake, boost, dr}; dt en segundos
-    get sucio() { return [uBarro.value, uHielo.value]; },
     mueve(e, dt, t) {
-      if (e.limpio) uBarro.value = uHielo.value = 0; else { const k = dt * Math.min(1, e.vel / 30) * .28; if (e.sup === 1) uBarro.value = Math.min(1, uBarro.value + k); if (e.sup === 2) uHielo.value = Math.min(1, uHielo.value + k); }
       let baja = 0; for (let i = 0; i < 4; i++) {
         const x = (e.comp?.[i] ?? REPOSO) - REPOSO, v = Math.max(-.15, Math.min(.045, x)), [X, z, w] = EJES[i], s = Math.sign(X); baja += (x - v) / 4; g4[i] = (g4[i] + (i < 2 ? e.vel : e.brake > .3 && e.dr > .4 ? e.vel * .25 : e.vel * (1 + (e.dr || 0) * .5)) * dt / (RUEDA * GORDA)) % 6.28318; giros.array[i] = g4[i] * s;
         R.setMatrixAt(i, M4.compose(PV.set(X, RUEDA + ALTO + v, z), Q.setFromEuler(EU.set(0, (i < 2 ? -e.delta : 0) + (s < 0 ? Math.PI : 0), 0)), SV.set(w / g.w, GORDA, GORDA)));
