@@ -10,7 +10,7 @@ const COL = 7, PISTA = { vertexShader: 'attribute vec4 d;varying vec4 q;varying 
   float l(float x,float w){return 1.-smoothstep(0.,1.,abs(x)/(w*fwidth(x)+1e-5));}
   void main(){float x=abs(u.x),s=u.y;if(q.y>.5&&fract(s/6.)>.35&&x<.97)discard; // el hueco del salto se ve a trozos
     vec3 c=mix(vec3(.012,.045,.10),vec3(.030,.13,.27),q.x);float le=1.-smoothstep(.06,.26,fwidth(s/12.)),rej=max(l(fract(s/12.+.5)-.5,1.1),l(fract(u.x*2.+.5)-.5,1.))*.5*le;vec3 li=vec3(.10,.55,.95);
-    if(q.w<-.5){c=q.w<-1.5?vec3(.42,.66,.82):vec3(.26,.14,.05);li=q.w<-1.5?vec3(.75,.95,1.2):vec3(.85,.50,.20);} if(q.z>.5){c=vec3(.30,.19,.02);li=vec3(1.5,.95,.12);} if(q.z>1.5){float p=.6+.4*sin(t*7.);c=vec3(.42,.03,.03)*p;li=vec3(1.9,.18,.12)*p;}
+    if(q.w<-.5){c=q.w<-1.5?vec3(.42,.66,.82):vec3(.40,.15,.08);li=q.w<-1.5?vec3(.75,.95,1.2):vec3(.85,.50,.20);} if(q.z>.5){c=vec3(.30,.19,.02);li=vec3(1.5,.95,.12);} if(q.z>1.5){float p=.6+.4*sin(t*7.);c=vec3(.42,.03,.03)*p;li=vec3(1.9,.18,.12)*p;}
     c+=li*rej*.5+li*smoothstep(.90,.985,x)*1.5;
     float f=fract((s-t*26.)/24.+x*.42),k=step(x,.42)*smoothstep(.0,.03,f)*(1.-smoothstep(.13,.16,f));c+=(q.w>.5?vec3(2.2,1.,.08):li*.75)*k*(q.w>.5?1.:.5);
     gl_FragColor=vec4(c*(.55+.6*nz),1.);}` };

@@ -510,7 +510,7 @@ function avanza(dt) {
 }
 
 // lo que se nota al conducir: humo, chispas, sacudidas, vibración. Una vez por cuadro, no por paso de la física
-const nV = new THREE.Vector3(), vV = new THREE.Vector3(), lV = new THREE.Vector3(), pV = new THREE.Vector3(), K = [0, 0, 0, 0], POLVOS = [null, [.30, .17, .08], [.86, .93, 1]]; let vibraT = 0, bordeT = 0, firme = null;
+const nV = new THREE.Vector3(), vV = new THREE.Vector3(), lV = new THREE.Vector3(), pV = new THREE.Vector3(), K = [0, 0, 0, 0], POLVOS = [null, [.52, .24, .15], [.86, .93, 1]]; let vibraT = 0, bordeT = 0, firme = null;
 function vib(k, ms) { if (state !== 'run') return; vibra(k, ms); if (tactil && k > .3 && clock - vibraT > .12) { vibraT = clock; try { navigator.vibrate?.(Math.min(60, ms * k * .4)); } catch { /* sin vibración */ } } }
 function efectos(dt) {
   hitCool -= dt; humoT -= dt; chispaT -= dt; C.ido ? fx.suelo([0, 0, 0], [0, 1, 0], -piso(C.p[0], C.p[2])) : fx.suelo(C.p, C.n, C.h); nV.fromArray(C.n); vV.fromArray(C.v);

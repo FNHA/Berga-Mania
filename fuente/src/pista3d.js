@@ -27,19 +27,27 @@ function dibujaAsfalto(base) { // 21 m de ancho por 24 m de largo; el verde guar
     g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(60,62,68,${r() * .5})`; const x = [47, w - 62, w / 2 - 6][i % 3]; g.fillRect(x + r() * 13, r() * h, 1 + r() * 3, 1 + r() * 5); }
   }, { aniso: 16 });
 }
-// tierra con sus rodadas, y hielo claro con vetas blancas
+// pistas limpias de estadio: arcilla rojiza mate y hielo claro, con las vetas a lo largo y bloques blancos gastados en los bordes
 function dibujaSuelo(sup) {
-  const r = azar(91 + sup); return lienzo(512, 512, (g, w, h) => {
-    g.fillStyle = sup === 1 ? '#8a5a32' : '#9fd4ee'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 90; i++) { const x = r() * w, y = r() * h, R = 16 + r() * 80, c = r() < .5 ? sup === 1 ? 'rgba(50,28,12,.22)' : 'rgba(40,110,170,.16)' : sup === 1 ? 'rgba(196,150,96,.18)' : 'rgba(255,255,255,.30)'; for (const oy of [-h, 0, h]) { const q = g.createRadialGradient(x, y + oy, 0, x, y + oy, R); q.addColorStop(0, c); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - R, y + oy - R, R * 2, R * 2); } }
-    if (sup === 1) {
-      for (const x of [.28, .41, .59, .72]) { const q = g.createLinearGradient((x - .05) * w, 0, (x + .05) * w, 0); q.addColorStop(0, 'rgba(40,20,8,0)'); q.addColorStop(.5, 'rgba(40,20,8,.55)'); q.addColorStop(1, 'rgba(40,20,8,0)'); g.fillStyle = q; g.fillRect((x - .05) * w, 0, .1 * w, h); }
-      for (let i = 0; i < 2600; i++) { g.fillStyle = r() < .5 ? 'rgba(214,176,128,.55)' : 'rgba(46,26,10,.5)'; g.fillRect(r() * w, r() * h, 1 + r() * 3, 1 + r() * 3); }
-    } else {
-      g.lineCap = 'round'; for (let i = 0; i < 46; i++) { let x = r() * w, y = r() * h, a = r() * 6.283; g.strokeStyle = `rgba(255,255,255,${.25 + r() * .5})`; g.lineWidth = .6 + r() * 1.8; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { a += (r() - .5) * 1.1; x += Math.cos(a) * 16; y += Math.sin(a) * 16; g.lineTo(x, y); } g.stroke(); }
-    }
-    g.fillStyle = 'rgba(242,246,250,.85)'; g.fillRect(23, 0, 7, h); g.fillRect(w - 30, 0, 7, h);
-  }, { aniso: 8 });
+  const r = azar(91 + sup), N = 1024; return lienzo(N, N, (g, w, h) => {
+    g.fillStyle = sup === 1 ? '#bb6d53' : '#8cc6e8'; g.fillRect(0, 0, w, h);
+    // vetas largas y suaves en el sentido de la marcha
+    for (let i = 0; i < 420; i++) { const x = r() * w, y = r() * h, a = 2 + r() * r() * 26, l = 120 + r() * 520, c = r() < .5 ? sup === 1 ? '120,52,34' : '80,150,200' : sup === 1 ? '232,166,140' : '214,240,255', k = .05 + r() * .11;
+      for (const oy of [-h, 0, h]) { const q = g.createLinearGradient(0, y + oy, 0, y + oy + l); q.addColorStop(0, `rgba(${c},0)`); q.addColorStop(.5, `rgba(${c},${k})`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect(x, y + oy, a, l); } }
+    // la trazada, apenas marcada
+    for (const x of [.34, .66]) { const q = g.createLinearGradient((x - .11) * w, 0, (x + .11) * w, 0), c = sup === 1 ? '110,44,28' : '40,110,170'; q.addColorStop(0, `rgba(${c},0)`); q.addColorStop(.5, `rgba(${c},.20)`); q.addColorStop(1, `rgba(${c},0)`); g.fillStyle = q; g.fillRect((x - .11) * w, 0, .22 * w, h); }
+    const im = g.getImageData(0, 0, w, h), d = im.data, n = sup === 1 ? 14 : 6; for (let i = 0; i < d.length; i += 4) { const k = (r() - .5) * n; d[i] += k; d[i + 1] += k; d[i + 2] += k; } g.putImageData(im, 0, 0);
+    // bloques blancos en los bordes, algo borrados por las ruedas
+    for (const x of [14, w - 104]) for (let j = 0; j < 4; j++) { g.fillStyle = sup === 1 ? 'rgba(244,240,236,.72)' : 'rgba(250,253,255,.95)'; g.fillRect(x, j * h / 4, 90, h / 8); for (let i = 0; i < 160; i++) { g.fillStyle = sup === 1 ? `rgba(196,105,74,${r() * .55})` : `rgba(185,222,242,${r() * .55})`; g.fillRect(x + r() * 88, j * h / 4 + r() * h / 8, 2 + r() * 6, 3 + r() * 18); } }
+  }, { aniso: 16 });
+}
+// el mismo suelo, a manchas cada vez más sueltas: tapa el corte entre el asfalto y la tierra o el hielo
+function dibujaFundido(sup) {
+  const r = azar(131 + sup), suelo = fijo('suelo' + sup, () => dibujaSuelo(sup)).image; return lienzo(1024, 384, (g, w, h) => {
+    g.clearRect(0, 0, w, h); const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#000'); q.addColorStop(.22, 'rgba(0,0,0,.92)'); q.addColorStop(.5, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 1100; i++) { const v = .1 + r() * r() * .9, R = (1.05 - v) * (8 + r() * 30); g.fillStyle = `rgba(0,0,0,${.5 + r() * .5})`; g.beginPath(); g.ellipse(r() * w, v * h, R, R * (.6 + r() * .9), r() * 3, 0, 7); g.fill(); }
+    g.globalCompositeOperation = 'source-in'; g.drawImage(suelo, 0, 0, w, h);
+  }, { rep: false });
 }
 const dibujaBorde = T => lienzo(256, 32, (g, w, h) => { for (let i = 0; i < 2; i++) { g.fillStyle = T.borde[i]; g.fillRect(i * w / 2, 0, w / 2, h); } const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, 'rgba(0,0,0,.22)'); q.addColorStop(.3, 'rgba(255,255,255,.10)'); q.addColorStop(1, 'rgba(0,0,0,.16)'); g.fillStyle = q; g.fillRect(0, 0, w, h); });
 const dibujaMuro = T => lienzo(2048, 128, (g, w, h) => { // 32 m de valla: paneles, juntas, tornillos y flechas
@@ -87,8 +95,16 @@ export function hazPista(tr, T, alto) {
   const NEO = T.neon.map(x => ({ value: new THREE.Color(x) })), derrame = { uni: { uN0: NEO[0], uN1: NEO[1], uN2: NEO[2], uN3: NEO[3], uDer: { value: T.neonPiso } }, dec: 'uniform vec3 uN0,uN1,uN2,uN3;uniform float uDer;',
     luz: '{float e=abs(vU.x*2.-1.);if(e>.35){float w=.5+.5*sin(vU.y*24./90.);e*=e;e*=e;c+=(vU.x<.5?mix(uN0,uN1,w):mix(uN2,uN3,w))*(e*e*.55+e*.16)*uDer*(.35+b.g*3.);}}' };
   { const M = new Masa(); cinta(M, [-H, 0], [H, 0], { vl: 24, partes: 2, si: q => !q.sup }); pon(M, materia({ ...K, ...derrame,  map: asf, coche: true, brillo: T.faros ? [34, .30, .42] : [26, .20, .22] })); }
-  for (const sup of [1, 2]) { if (!pts.some(q => q.sup === sup)) continue; const M = new Masa(); cinta(M, [-H, 0], [H, 0], { vl: 24, partes: 2, si: q => q.sup === sup }); pon(M, materia({ ...K, ...derrame, map: fijo('suelo' + sup, () => dibujaSuelo(sup)), coche: true, brillo: sup === 2 ? [70, .75, .5] : [8, .04, .04] })); }
-  { const M = new Masa(); for (const s of [-1, 1]) cinta(M, s < 0 ? [-H, .07] : [H - 1, .035], s < 0 ? [-H + 1, .035] : [H, .07], { vl: 6, tumbada: true }); pon(M, materia({ ...K, map: tex[0], coche: true, brillo: [50, .5, .25], encima: 1 })); }
+  for (const sup of [1, 2]) {
+    if (!pts.some(q => q.sup === sup)) continue;
+    const M = new Masa(); cinta(M, [-H, 0], [H, 0], { vl: 24, partes: 2, si: q => q.sup === sup }); pon(M, materia({ ...K, ...derrame, map: fijo('suelo' + sup, () => dibujaSuelo(sup)), coche: true, brillo: sup === 2 ? [90, .6, .45] : [10, .02, .02] }));
+    // el paso desde el asfalto y de vuelta a él
+    const F = new Masa(); for (let i = 1; i < N - 1; i++) { const q = pts[i], antes = pts[i - 1].sup !== sup && q.sup === sup && !pts[i - 1].sup, luego = q.sup === sup && !pts[i + 1].sup; if (!antes && !luego) continue; const n = 7, base = F.cuenta, o = obraDe(i), c = new THREE.Color(1, 1, 1);
+      for (let k = 0; k <= n; k++) { const a = P(antes ? Math.max(0, i - k) : Math.min(N - 1, i + k)); for (let j = 0; j <= 4; j++) { const x = -H + 2 * H * j / 4, y = .012 + a.cv * x * x / 2; F.vert(a.p[0] + a.r[0] * x + a.up[0] * y, a.p[1] + a.r[1] * x + a.up[1] * y, a.p[2] + a.r[2] * x + a.up[2] * y, a.up[0], a.up[1], a.up[2], j / 4, 1 - k / n, c.r, c.g, c.b, o); } }
+      for (let k = 0; k < n; k++) for (let j = 0; j < 4; j++) { const x = base + k * 5 + j; F.i.push(x, x + 1, x + 5, x + 1, x + 6, x + 5); } }
+    pon(F, materia({ ...K, map: fijo('fundido' + sup, () => dibujaFundido(sup)), coche: true, brillo: [20, .15, .1], transparente: true, encima: 2 }), { orden: 1 });
+  }
+  { const M = new Masa(); for (const s of [-1, 1]) cinta(M, s < 0 ? [-H, .07] : [H - 1, .035], s < 0 ? [-H + 1, .035] : [H, .07], { vl: 6, tumbada: true, si: q => !q.sup }); pon(M, materia({ ...K, map: tex[0], coche: true, brillo: [50, .5, .25], encima: 1 })); }
   { const M = new Masa(); cinta(M, [-H - .35, 1.15], [-H, 0], { vl: 32, tumbada: true, v0: 1, v1: 0 }); cinta(M, [H, 0], [H + .35, 1.15], { vl: 32, tumbada: true }); pon(M, materia({ ...K, map: tex[1], coche: true, brillo: [60, .35, .12] })); }
   // canto y panza del tablero
   { const M = new Masa(), c1 = new THREE.Color(T.chapa[2]), c2 = new THREE.Color(T.chapa[1]), c3 = new THREE.Color(0x9aa0ac), g = c => (s, x) => x.copy(c);
