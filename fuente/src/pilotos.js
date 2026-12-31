@@ -10,7 +10,7 @@ export const pinta = p => de(p)[1], claro = p => de(p)[2], tinta = p => /Amarill
 export const METAL = ['#e3a81a', '#c3cad6'];
 export const DISENOS = ['Clásico', 'Doble franja', 'Bicolor', 'Damero', 'Liso'], LLANTAS = ['De serie', 'Negras', 'Doradas', 'Del color del coche'];
 /** El diseño y las llantas que ha elegido en el garaje. */
-export const estilo = (cfg, nombre) => ({ d: cfg.pil[nombre]?.d || 0, ll: cfg.pil[nombre]?.ll || 0 });
+export const estilo = (cfg, nombre) => ({ d: cfg.pil[nombre]?.d || 0, ll: cfg.pil[nombre]?.ll || 0, n: nombre });
 /** Lo guardado de un piloto; siempre un objeto que se puede cambiar. */
 export const ficha = (cfg, nombre) => cfg.pil[nombre] ||= {};
 /** Los que juegan hoy, con su color y su número. Si dos quieren el mismo, el segundo se queda con otro libre. */

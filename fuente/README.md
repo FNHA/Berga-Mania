@@ -1,4 +1,4 @@
-# Berga-Mania
+# Schanzer GP
 
 Antes se llamaba Carreritas.
 

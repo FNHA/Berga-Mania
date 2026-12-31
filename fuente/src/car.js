@@ -125,13 +125,15 @@ export function cocheRival() {
     viste(color, num, halo, fuerza, est) { tinta(uCol, uAc, color, null, uMat, uDis, est); uHalo.value.set(halo).multiplyScalar(fuerza); dor.visible = !!num; if (num) uMap.value = dorsalDe(num); },
   };
 }
+// en la zaga, el nombre de quien conduce
+const ROTULOS = {}, rotuloDe = n => ROTULOS[n] ||= lienzo(1024, 152, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'italic 900 132px Titulos,"Arial Black",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n.toUpperCase(), w / 2, h / 2 + 8, w - 20); });
 const DORSALES = {}, dorsalDe = num => DORSALES[num] ||= lienzo(256, 256, g => { g.clearRect(0, 0, 256, 256); g.fillStyle = '#fff'; g.beginPath(); g.arc(128, 128, 122, 0, 7); g.fill(); g.lineWidth = 10; g.strokeStyle = '#111'; g.beginPath(); g.arc(128, 128, 110, 0, 7); g.stroke(); g.fillStyle = '#111'; g.font = 'italic 900 160px Titulos,"Arial Black",Arial,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(num), 124, 138, 190); });
 export function makeCar() {
   const g = mallas(), root = new THREE.Group(), body = new THREE.Group(); body.position.set(0, -HC, Z0); root.add(body);
   const uAc = { value: new THREE.Color(1, 1, 1) }, uCol = { value: MAT.map(m => new THREE.Color(m[0])) }, uMat = { value: brillos() }, uDis = { value: 0 }, uEmi = { value: MAT.map(() => new THREE.Color(0, 0, 0)) }, E = uEmi.value;
   const mat = (def = {}, o = {}, uni = {}) => { const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uAc, uCol, uMat, uEmi, uDis, ...uni }, defines: { ESC: g.e.toFixed(4), ...def }, ...o }); return m; };
   const pon = (geo, m, orden = -1, padre = body) => { const x = new THREE.Mesh(geo[1], m); x.renderOrder = orden; x.frustumCulled = false; x.geos = geo; padre.add(x); return x; };
-  const cuerpo = pon(g.cuerpo, [mat(), mat({}, { side: THREE.DoubleSide })]), uR = { value: lienzo(1024, 152, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'italic 900 132px Titulos,"Arial Black",Arial,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('BERGA-MANIA', w / 2, h / 2 + 8, w - 20); }) }, uD = { value: null }, T = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 };
+  const cuerpo = pon(g.cuerpo, [mat(), mat({}, { side: THREE.DoubleSide })]), uR = { value: null }, uD = { value: null }, T = { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 };
   const rot = pon(g.rotulo, mat({ DIBUJO: 1 }, T, { uMap: uR }), 1), dor = pon(g.dorsal, mat({ DIBUJO: 1 }, T, { uMap: uD }), 1);
   // las cuatro ruedas de una vez; la trasera es la misma pero más ancha
   const giros = new THREE.InstancedBufferAttribute(new Float32Array(4), 1).setUsage(THREE.DynamicDrawUsage); for (const k of g.rueda) k.setAttribute('giro', giros); const R = new THREE.InstancedMesh(g.rueda[1], mat({ RUEDA: 1 }, { side: THREE.DoubleSide }), 4); R.geos = g.rueda; R.renderOrder = -1; R.frustumCulled = false; R.instanceMatrix.setUsage(THREE.DynamicDrawUsage); body.add(R);
@@ -145,7 +147,7 @@ export function makeCar() {
     root, body,
     detalle(v) { if (v === fino) return; fino = v; for (const m of mallasDe) m.geometry = m.geos[v ? 0 : 1]; },
     viste(color, num, acento, est) {
-      tinta(uCol, uAc, color, acento, uMat, uDis, est); uD.value = dorsalDe(num);
+      tinta(uCol, uAc, color, acento, uMat, uDis, est); uD.value = dorsalDe(num); uR.value = rotuloDe(est?.n || 'SCHANZER GP');
     },
     calor: 0,
     // e: {comp[4], delta, vel, brake, boost, dr}; dt en segundos
