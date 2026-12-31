@@ -1,10 +1,10 @@
 // Coche de Berga-Mania: dos mallas (carrocería y ruedas), un solo sombreador para todos sus materiales y lo que se mueve.
 // Refleja el cielo del mapa y el asfalto. En carrera usa la versión con menos triángulos; en el escaparate, la completa.
 import * as THREE from 'three';
-import { HC, RUEDA, Z0, REPOSO, GORDA, forma } from './medidas.js';
+import { HC, RUEDA, Z0, REPOSO, GORDA, EJES, forma } from './medidas.js';
 import { METAL } from './pilotos.js';
 import { U } from './pintura.js';
-const EJES = [[1.005, 1.55, .32], [-1.005, 1.55, .32], [1.03, -1.314, .42], [-1.03, -1.314, .42]], ALTO = RUEDA * (GORDA - 1); // lo que sube el eje una rueda más grande
+const ALTO = RUEDA * (GORDA - 1); // lo que sube el eje una rueda más grande
 // color, [metal, aspereza, barniz, aspereza del barniz] de cada material, en el orden de herramientas/coche-lod.mjs
 const MAT = [[0xe0102a, .45, .32, 1, .03], [0x0b0c0f, .3, .4, .9, .12], [0x15171c, .4, .42, .9, .1], [0x08090b, .2, .72, 0, 1], [0x04060a, 0, .05, 1, .0], [0xffffff, .05, .35, 1, .06], [0xb59a86, 1, .30, 0, 1], [0x0a0b0e, .2, .35, 1, .08], [0x9aa1ad, 1, .27, 0, 1], [0xf3f5fa, 1, .18, 0, 1], [0x8b8f96, 1, .45, 0, 1], [0xffc400, .1, .35, 1, .1], [0x15161a, 0, .82, 0, 1], [0, 0, 1, 0, 1], [0, 0, 1, 0, 1], [0, 0, 1, 0, 1], [0, 0, 1, 0, 1], [0, 0, 1, 0, 1]];
 
