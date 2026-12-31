@@ -21,7 +21,7 @@ export class Rivales {
     }
     return this;
   }
-  viste(x, z) { const k = z.num + z.color + z.pint + z.nombre + z.halo; if (x.quien === k) return; x.quien = k; const h = z.halo ?? HALO; x.fino.viste(z.pint, z.num, z.color, h); x.lejos.viste(z.pint, franjas(z.pint), z.color, h); x.rot.material.map = CARTELES[z.nombre + z.color] ||= cartel(z.nombre || ' ', z.color); }
+  viste(x, z) { const k = z.num + z.color + z.pint + z.nombre + z.halo + z.d + z.ll; if (x.quien === k) return; x.quien = k; const h = z.halo ?? HALO; x.fino.viste(z.pint, z.num, z.color, h, z); x.lejos.viste(z.pint, franjas(z.pint), z.color, h); x.rot.material.map = CARTELES[z.nombre + z.color] ||= cartel(z.nombre || ' ', z.color); }
   /** Compila una sola vez todo lo que hará falta (coche macizo, transparente, ligero, sombra y nombre), para que no dé un tirón en la salida. */
   async calienta(compila) { if (this.listo) return; this.listo = true; const x = this.prepara(1).L[0]; this.viste(x, { color: '#ffffff', pint: '#ffffff', num: 1, nombre: ' ' }); for (const a of [.5, 1]) { x.fino.velo(a); await compila(); } }
   /**

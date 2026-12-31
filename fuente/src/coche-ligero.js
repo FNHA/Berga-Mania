@@ -1,11 +1,11 @@
 // Coche de pocos triángulos: sirve para la sombra del coche, para los rivales que van lejos y para el plano del editor.
 import * as THREE from 'three';
 import S from './silueta.js';
-import { HC, Z0 } from './medidas.js';
+import { HC, Z0, forma } from './medidas.js';
 import { U } from './pintura.js';
 let G;
 export function siluetaGeo() {
-  if (G) return G; const de = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer, p = new Int16Array(de(S.p)), f = new Float32Array(p.length); for (let i = 0; i < f.length; i++) f[i] = p[i] / 32767 * S.e; for (let i = 0; i < f.length; i += 3) { f[i + 1] -= HC; f[i + 2] += Z0; }
+  if (G) return G; const de = t => Uint8Array.from(atob(t), c => c.charCodeAt(0)).buffer, p = new Int16Array(de(S.p)), f = new Float32Array(p.length); for (let i = 0; i < f.length; i++) f[i] = p[i] / 32767 * S.e; for (let i = 0; i < f.length; i += 3) { const q = forma(f[i], f[i + 1], f[i + 2]); f.set(q, i); f[i + 1] -= HC; f[i + 2] += Z0; }
   G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(f, 3)); G.setIndex(new THREE.BufferAttribute(new Uint16Array(de(S.i)), 1)); G.computeVertexNormals(); G.computeBoundingSphere(); return G;
 }
 /** Coche de un solo color con su brillo en los bordes, macizo y barato. */
